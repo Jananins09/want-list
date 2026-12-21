@@ -1,30 +1,33 @@
 # Want List
 
-A personal wishlist web app. It helps you keep track of things you want to buy, wait for sales, save up for them, and avoid impulse buys.
+A personal wishlist web app. Keep track of things you want to buy, wait for sales, save up, or keep them aside while you decide.
 
 ## What's inside
 
 | File | What it does |
 |---|---|
 | `index.html` | The page itself |
-| `styles.css` | The look (cream, rose, butter and sage, with serif headings) |
-| `app.js` | Everything the app does |
-| `favicon.svg` | The little heart icon in the browser tab |
+| `styles.css` | The look |
+| `app.js` | Everything the app does, including the gallery and keyboard shortcuts |
+| `api/preview.js` | A small Vercel function that reads a product link and returns its photo, name and price |
+| `favicon.svg` | The heart icon in the browser tab |
 
-It's a plain static site. There's no build step, no server and no database, so Vercel can host it for free as it is.
+Vercel hosts all of this for free. It runs the `api` folder as a function by itself, with no build settings and no package.json needed.
+
+## Product photos, names and prices
+
+When you paste a product link, the app asks `/api/preview` to read the store page and fill in the details. Most stores share this information, but some (often Amazon and Myntra) block automated requests. When that happens, the function asks Microlink (microlink.io, free for about 50 lookups a day) for the photo. If nothing comes back, type the name and price yourself. You can also paste a photo link under **More details → Photo link**: right-click the product photo and choose "Copy image address".
+
+Store icons come from Google's public favicon service.
+
+## Keyboard shortcuts
+
+N add a find · / search · G gallery · F my finds · C sale calendar · B bought · 1–5 switch tabs · S settings · ? all shortcuts · Esc close
 
 ## Where your data lives
 
-Your list is saved in the browser you use (localStorage). This means:
-- It stays when you close the tab or restart your computer.
-- Your phone and your laptop each keep their own separate list.
-- To move or back up your list, go to **Stamp card → Backup → Download backup**, then use **Load a backup** on the other device.
-- Clearing your browser's site data deletes the list, so keep a backup.
+Your list is saved in the browser you use (localStorage). Your phone and laptop each keep their own list. To move or back up your list, use **Settings → Download backup**, then **Load a backup** on the other device.
 
-## Try it on your computer
+## Sale dates
 
-Double-click `index.html` and it opens in your browser.
-
-## Change the sale dates
-
-The sale calendar starts with the usual Indian sale seasons, using estimated dates. In the app, open **Sale calendar** and press **Edit** to put in the real dates once they're announced. You can also add your own sales.
+The sale calendar starts with the usual Indian sale seasons, using estimated dates. Edit them in **Sale calendar** once the real dates are announced.
