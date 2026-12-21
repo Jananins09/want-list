@@ -22,7 +22,11 @@ Store icons come from Google's public favicon service.
 
 ## Keyboard shortcuts
 
-N add a find · / search · G gallery · F my finds · C sale calendar · B bought · 1–5 switch tabs · S settings · ? all shortcuts · Esc close
+N add a find · / search · G gallery · F my finds · C sale calendar · B bought · 1–5 switch tabs · D light or dark · S settings · ? all shortcuts · Esc close
+
+## Light and dark
+
+Use the moon or sun button at the top, press D, or choose Light, Dark or Auto in Settings. Auto follows your device.
 
 ## Where your data lives
 

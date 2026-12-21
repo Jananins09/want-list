@@ -141,8 +141,10 @@
     drop: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 17-8.5-8.5-5 5L2 7"/><path d="M16 17h6v-6"/></svg>',
     gear: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>',
     grid: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>',
+    sun: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+    moon: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>',
     keys: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>',
-    spark: (c, s) => '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="' + c + '" aria-hidden="true"><path d="M12 0c.8 6 5 11 12 12-7 1-11.2 6-12 12-.8-6-5-11-12-12 7-1 11.2-6 12-12Z"/></svg>'
+    spark: (c, s) => '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" style="fill:' + c + '" aria-hidden="true"><path d="M12 0c.8 6 5 11 12 12-7 1-11.2 6-12 12-.8-6-5-11-12-12 7-1 11.2-6 12-12Z"/></svg>'
   };
   const DOODLE = {
     jewellery: 'M24 8v4M24 16a3 3 0 1 0 0-.1M15 30a9 9 0 0 1 18 0ZM15 30h18M18 34v2M24 34v3M30 34v2',
@@ -155,7 +157,7 @@
     gadgets: 'M12 30v-4a12 12 0 0 1 24 0v4M10 30h6v8h-6ZM32 30h6v8h-6Z',
     other: 'M10 20h28v6H10ZM12 26h24v12H12ZM24 20v18M24 20c-3-6-10-6-8-1 1 2 8 1 8 1Zm0 0c3-6 10-6 8-1-1 2-8 1-8 1Z'
   };
-  const doodle = (cat, size) => '<svg class="doodle" width="' + size + '" height="' + size + '" viewBox="0 0 48 48" fill="none" stroke="#2A211D" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="24" cy="26" r="15" fill="var(--blob)" stroke="none"/><path d="' + (DOODLE[cat] || DOODLE.other) + '"/></svg>';
+  const doodle = (cat, size) => '<svg class="doodle" width="' + size + '" height="' + size + '" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="24" cy="26" r="15" style="fill:var(--blob)" stroke="none"/><path d="' + (DOODLE[cat] || DOODLE.other) + '"/></svg>';
   // Product photo over the doodle; if the photo fails to load, the doodle shows through.
   const photo = (it, size) => doodle(it.category, size) + (it.image ? '<img class="photo" src="' + esc(it.image) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' : '');
 
@@ -235,11 +237,12 @@
   function header() {
     const nav = [['finds', 'My finds'], ['sales', 'Sale calendar'], ['bought', 'Bought']];
     return '<header class="top">' +
-      '<button class="logo" data-action="view" data-view="finds" aria-label="Want List home"><span>want list</span>' + ICON.spark('#B0372B', 18) + '</button>' +
+      '<button class="logo" data-action="view" data-view="finds" aria-label="Want List home"><span>want list</span>' + ICON.spark('var(--red)', 18) + '</button>' +
       '<nav class="nav" aria-label="Main">' + nav.map(([v, l]) => '<button data-action="view" data-view="' + v + '"' + (U.view === v ? ' aria-current="page"' : '') + '>' + l + '</button>').join('') +
       '<button data-action="gallery">' + ICON.grid + 'Gallery</button></nav>' +
       '<div class="top-actions">' +
       '<button class="icon-btn" data-action="shortcuts" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">' + ICON.keys + '</button>' +
+      '<button class="icon-btn" data-action="toggle-theme" title="Light or dark (D)" aria-label="' + (Theme.resolved() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme') + '">' + (Theme.resolved() === 'dark' ? ICON.sun : ICON.moon) + '</button>' +
       '<button class="icon-btn" data-action="settings" aria-label="Settings" title="Settings (S)">' + ICON.gear + '</button>' +
       '<button class="btn btn-red" data-action="add" title="Add a find (N)">' + ICON.plus + 'Add a find' + kbd('N') + '</button></div>' +
       '</header>';
@@ -248,9 +251,9 @@
   function seal() {
     return '<svg class="seal" width="104" height="104" viewBox="0 0 120 120" role="img" aria-label="Want List stamp">' +
       '<defs><path id="rim" d="M60 60m-44 0a44 44 0 1 1 88 0a44 44 0 1 1-88 0"/></defs>' +
-      '<circle cx="60" cy="60" r="56" fill="none" stroke="#2A211D" stroke-width="1.5"/><circle cx="60" cy="60" r="32" fill="none" stroke="#2A211D" stroke-width="1.5"/>' +
-      '<text font-family="DM Mono, monospace" font-size="10.5" letter-spacing="2.4" fill="#2A211D"><textPath href="#rim">WANT LIST \u00B7 SAVE \u00B7 WAIT \u00B7 TREAT \u00B7</textPath></text>' +
-      '<path d="M60 74s-12-7.4-14.6-14.3C43.6 54.8 47 50 52 50c3.3 0 5.6 1.8 8 4.6 2.4-2.8 4.7-4.6 8-4.6 5 0 8.4 4.8 6.6 9.7C72 66.6 60 74 60 74Z" fill="#B0372B"/></svg>';
+      '<circle cx="60" cy="60" r="56" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="60" cy="60" r="32" fill="none" stroke="currentColor" stroke-width="1.5"/>' +
+      '<text font-family="DM Mono, monospace" font-size="10.5" letter-spacing="2.4" fill="currentColor"><textPath href="#rim">WANT LIST \u00B7 SAVE \u00B7 WAIT \u00B7 TREAT \u00B7</textPath></text>' +
+      '<path d="M60 74s-12-7.4-14.6-14.3C43.6 54.8 47 50 52 50c3.3 0 5.6 1.8 8 4.6 2.4-2.8 4.7-4.6 8-4.6 5 0 8.4 4.8 6.6 9.7C72 66.6 60 74 60 74Z" style="fill:var(--red)"/></svg>';
   }
 
   function glance() {
@@ -260,13 +263,13 @@
     const saved = act.reduce((a, i) => a + (i.saved || 0), 0);
     const row = (tab, label, n, color) => '<button class="glance-row" data-action="tab" data-tab="' + tab + '"><span class="dot" style="background:' + color + '"></span><span>' + label + '</span><b>' + n + '</b></button>';
     return '<section class="panel panel-butter" aria-label="Your list at a glance">' +
-      '<p class="eyebrow" style="color:#7A5A12">Your list at a glance ' + ICON.spark('#B8892B', 12) + '</p>' +
+      '<p class="eyebrow" style="color:var(--butter-ink)">Your list at a glance ' + ICON.spark('var(--gold)', 12) + '</p>' +
       '<p class="big-money">' + money(worth) + ' <small>across ' + act.length + (act.length === 1 ? ' find' : ' finds') + (saved ? ' \u00B7 ' + money(saved) + ' saved' : '') + '</small></p>' +
       '<div class="glance">' +
-      row('ready', 'Ready to buy', c.ready, '#4F7A5C') +
-      row('wait', 'Waiting for a sale', c.wait, '#B0372B') +
-      row('save', 'Saving up', c.save, '#B8892B') +
-      row('undecided', 'Still deciding', c.undecided, '#6B8396') +
+      row('ready', 'Ready to buy', c.ready, 'var(--bar-ready)') +
+      row('wait', 'Waiting for a sale', c.wait, 'var(--bar-wait)') +
+      row('save', 'Saving up', c.save, 'var(--bar-save)') +
+      row('undecided', 'Still deciding', c.undecided, 'var(--bar-und)') +
       '</div></section>';
   }
 
@@ -299,9 +302,15 @@
       });
   }
 
+  function updateCount() {
+    const el = document.getElementById('count');
+    if (!el) return;
+    const n = filteredItems().length;
+    el.textContent = n + (n === 1 ? ' find' : ' finds') + (U.q ? ' found' : '');
+  }
   function gridHtml() {
     if (!S.items.length) {
-      return '<div class="empty">' + ICON.spark('#B0372B', 28) +
+      return '<div class="empty">' + ICON.spark('var(--red)', 28) +
         '<h3>Your wishlist is empty</h3><p>Paste the link of the next thing you fall for. Want List fills in the photo, name and price, and keeps an eye on it with you.</p>' +
         '<div class="row"><button class="btn btn-red btn-lg" data-action="add">' + ICON.plus + 'Add your first find' + kbd('N') + '</button><button class="btn btn-soft btn-lg" data-action="sample">Try with sample finds</button></div></div>';
     }
@@ -334,7 +343,7 @@
     const sales = upcomingSales().slice(0, 3);
 
     return '<div class="hero-row">' +
-      '<section class="panel panel-blush hero">' + ICON.spark('#B0372B', 26).replace('<svg', '<svg class="spark"') + seal() +
+      '<section class="panel panel-blush hero">' + ICON.spark('var(--red)', 26).replace('<svg', '<svg class="spark"') + seal() +
       '<div><p class="eyebrow">' + esc(dateStr) + '</p><h1>Treat yourself, <i>the smart way.</i></h1></div>' +
       '<div class="hero-foot">' + (c.ready ? '<button class="btn btn-red btn-lg" data-action="tab" data-tab="ready">See what\u2019s ready \u2192</button>' : '<button class="btn btn-red btn-lg" data-action="add">' + ICON.plus + 'Add a find</button>') +
       (activeItems().length ? '<button class="btn btn-line btn-lg" data-action="gallery">' + ICON.grid + 'Open gallery</button>' : '') +
@@ -342,16 +351,16 @@
       glance() + '</div>' +
 
       '<div class="main-row"><section class="finds" aria-label="Your finds">' +
-      '<div class="tabbar"><div class="tabs" role="tablist">' + tabs.map(([id, l]) => '<button class="tab" role="tab" data-action="tab" data-tab="' + id + '" aria-selected="' + (U.tab === id) + '">' + l + '<span class="n">' + c[id] + '</span></button>').join('') + '</div>' +
-      '<label class="search">' + ICON.search + '<span class="sr-only">Search your finds</span><input id="q" type="search" placeholder="Search finds or stores" value="' + esc(U.q) + '">' + kbd('/') + '</label></div>' +
-      '<div class="sheet" id="grid">' + gridHtml() + '</div></section>' +
+      '<div class="tabs" role="tablist">' + tabs.map(([id, l]) => '<button class="tab" role="tab" data-action="tab" data-tab="' + id + '" aria-selected="' + (U.tab === id) + '">' + l + '<span class="n">' + c[id] + '</span></button>').join('') + '</div>' +
+      '<div class="sheet">' + (S.items.length ? '<div class="sheet-tools"><label class="search">' + ICON.search + '<span class="sr-only">Search your finds</span><input id="q" type="search" placeholder="Search finds or stores" autocomplete="off" value="' + esc(U.q) + '">' + kbd('/') + '</label><p class="result-count" id="count"></p></div>' : '') +
+      '<div id="grid">' + gridHtml() + '</div></div></section>' +
 
       '<aside class="side">' +
-      (drop ? '<div class="panel panel-white drop"><div class="drop-ico">' + ICON.drop + '</div><div><p class="eyebrow" style="color:#3F6B4A">Price drop</p><p><b>' + esc(drop.it.name) + '</b> fell ' + money(drop.diff) + ' since you added it. Time to treat yourself?</p></div></div>' : '') +
-      '<div class="panel panel-sky stack"><div style="display:flex;justify-content:space-between;align-items:center"><h2>Sales ahead</h2>' + ICON.spark('#2A211D', 20) + '</div>' +
+      (drop ? '<div class="panel panel-white drop"><div class="drop-ico">' + ICON.drop + '</div><div><p class="eyebrow" style="color:var(--green)">Price drop</p><p><b>' + esc(drop.it.name) + '</b> fell ' + money(drop.diff) + ' since you added it. Time to treat yourself?</p></div></div>' : '') +
+      '<div class="panel panel-sky stack"><div style="display:flex;justify-content:space-between;align-items:center"><h2>Sales ahead</h2>' + ICON.spark('var(--ink)', 20) + '</div>' +
       (sales.length ? sales.map(ticket).join('') : '<p class="meta">No sales on the calendar. Add one in Sale calendar.</p>') +
       '<button class="btn btn-ghost" data-action="view" data-view="sales" style="align-self:flex-start;padding:0">See the full calendar \u2192</button></div>' +
-      (S.settings.coolOff ? '<div class="panel panel-white"><p class="eyebrow">Sleep on it</p><p class="serif-note">New finds rest for ' + S.settings.coolDays + ' days before you can buy them.</p><p class="hand" style="font-size:22px;color:#B0372B;transform:none;margin-top:8px">still love it? go for it \u2661</p></div>' : '') +
+      (S.settings.coolOff ? '<div class="panel panel-white"><p class="eyebrow">Sleep on it</p><p class="serif-note">New finds rest for ' + S.settings.coolDays + ' days before you can buy them.</p><p class="hand" style="font-size:22px;color:var(--red);transform:none;margin-top:8px">still love it? go for it \u2661</p></div>' : '') +
       '</aside></div>';
   }
 
@@ -368,7 +377,7 @@
       const pill = live ? '<span class="pill pill-live">On now</span>' : (s.end < t ? '<span class="pill">Over</span>' : '<span class="pill' + (days <= 14 ? ' pill-soon' : '') + '">In ' + days + (days === 1 ? ' day' : ' days') + '</span>');
       return '<div class="row-card"><div class="date-block"><span>' + MONTHS[d.getMonth()] + '</span><b>' + d.getDate() + '</b></div>' +
         '<div class="grow"><p class="t">' + esc(s.name) + '</p><p class="s">' + fmtDate(s.start) + (s.end !== s.start ? ' \u2013 ' + fmtDate(s.end) : '') + (s.stores ? ' \u00B7 ' + esc(s.stores) : '') + '</p>' +
-        (items.length ? '<p class="s" style="color:#2A211D;margin-top:6px">Watching: ' + items.map(i => esc(i.name)).join(', ') + '</p>' : '') + '</div>' +
+        (items.length ? '<p class="s" style="color:var(--ink);margin-top:6px">Watching: ' + items.map(i => esc(i.name)).join(', ') + '</p>' : '') + '</div>' +
         pill + '<button class="btn btn-soft" data-action="edit-sale" data-id="' + s.id + '">Edit</button></div>';
     };
     return '<div class="page-head"><div><p class="eyebrow">Plan your buys</p><h1>Sale <i>calendar</i></h1>' +
@@ -392,7 +401,7 @@
         '<button class="btn btn-soft" data-action="restore" data-id="' + it.id + '">Back to list</button><button class="btn btn-danger" data-action="delete" data-id="' + it.id + '">Delete</button></div>';
     };
     return '<div class="page-head"><div><p class="eyebrow">Treated yourself</p><h1>Bought <i>&amp; loved</i></h1><p class="sub">Everything you finally got, and the things you decided you didn\u2019t need after all.</p></div></div>' +
-      '<div class="stats"><div class="stat"><p>Things bought</p><b>' + bought.length + '</b></div><div class="stat"><p>Spent</p><b>' + money(spent) + '</b></div><div class="stat"><p>Saved by waiting</p><b style="color:#3F6B4A">' + money(savedBy) + '</b></div><div class="stat"><p>Let go</p><b>' + dropped.length + '</b></div></div>' +
+      '<div class="stats"><div class="stat"><p>Things bought</p><b>' + bought.length + '</b></div><div class="stat"><p>Spent</p><b>' + money(spent) + '</b></div><div class="stat"><p>Saved by waiting</p><b style="color:var(--green)">' + money(savedBy) + '</b></div><div class="stat"><p>Let go</p><b>' + dropped.length + '</b></div></div>' +
       '<div class="list">' + (bought.length ? bought.map(row).join('') : '<div class="panel panel-white"><p class="meta" style="margin:0">Nothing bought yet. When a find is ready, open it and press \u201CI bought it\u201D.</p></div>') + '</div>' +
       (dropped.length ? '<h2 class="section-title" style="margin-top:12px">Let go</h2><div class="list">' + dropped.map(row).join('') + '</div>' : '');
   }
@@ -400,24 +409,148 @@
   function render() {
     const body = { finds: viewFinds, sales: viewSales, bought: viewBought }[U.view]();
     app.innerHTML = '<div class="wrap">' + header() + body + '</div>';
+    updateCount();
   }
   function refreshViews() {
     const q = document.getElementById('q');
     const typing = q && document.activeElement === q;
-    if (typing) { const g = document.getElementById('grid'); if (g) g.innerHTML = gridHtml(); }
+    if (typing) { const g = document.getElementById('grid'); if (g) g.innerHTML = gridHtml(); updateCount(); }
     else render();
     if (Gallery.isOpen()) Gallery.refresh();
   }
+
+  // ---------- Theme ----------
+  const Theme = (function () {
+    const KEYT = 'wantlist.theme';
+    const mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+    const pref = () => store.get(KEYT) || 'system';
+    const resolved = () => { const p = pref(); return p === 'system' ? (mq && mq.matches ? 'dark' : 'light') : p; };
+    function apply() {
+      const t = resolved();
+      document.documentElement.setAttribute('data-theme', t);
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', t === 'dark' ? '#15110E' : '#F7F2EB');
+      document.querySelectorAll('[data-action="toggle-theme"]').forEach(b => { b.innerHTML = t === 'dark' ? ICON.sun : ICON.moon; b.setAttribute('aria-label', t === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'); });
+    }
+    function set(p) { store.set(KEYT, p); apply(); }
+    function toggle() { set(resolved() === 'dark' ? 'light' : 'dark'); }
+    if (mq && mq.addEventListener) mq.addEventListener('change', () => { if (pref() === 'system') apply(); });
+    return { pref, resolved, apply, set, toggle };
+  })();
+
+  // ---------- Themed dropdowns ----------
+  // Each <select> stays in the form (so values submit normally) but is shown as a themed button and menu.
+  const CHEVRON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+  const CHECK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+  let openMenu = null;
+  function closeMenu(focusBtn) {
+    if (!openMenu) return;
+    const m = openMenu;
+    openMenu = null;
+    m.list.remove();
+    m.wrap.classList.remove('open');
+    m.btn.setAttribute('aria-expanded', 'false');
+    if (focusBtn) m.btn.focus();
+  }
+  function enhanceSelects(root) {
+    root.querySelectorAll('select:not([data-enhanced])').forEach(sel => {
+      sel.dataset.enhanced = '1';
+      sel.tabIndex = -1;
+      sel.setAttribute('aria-hidden', 'true');
+      const wrap = document.createElement('div');
+      wrap.className = 'select';
+      sel.parentNode.insertBefore(wrap, sel);
+      wrap.appendChild(sel);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'select-btn';
+      btn.setAttribute('aria-haspopup', 'listbox');
+      btn.setAttribute('aria-expanded', 'false');
+      const label = sel.id && root.querySelector('label[for="' + sel.id + '"]');
+      if (label) { label.htmlFor = ''; label.addEventListener('click', () => btn.focus()); btn.id = sel.id + '-btn'; label.htmlFor = btn.id; }
+      const sync = () => { const o = sel.options[sel.selectedIndex]; btn.innerHTML = '<span>' + esc(o ? o.textContent : '') + '</span>' + CHEVRON; };
+      sync();
+      wrap.appendChild(btn);
+      sel.addEventListener('change', sync);
+
+      function open() {
+        closeMenu(false);
+        const list = document.createElement('ul');
+        list.className = 'menu';
+        list.setAttribute('role', 'listbox');
+        list.id = 'menu-' + (sel.id || uid());
+        btn.setAttribute('aria-controls', list.id);
+        let active = Math.max(0, sel.selectedIndex);
+        const items = Array.from(sel.options).map((o, i) => {
+          const li = document.createElement('li');
+          li.setAttribute('role', 'option');
+          li.id = list.id + '-' + i;
+          li.setAttribute('aria-selected', String(i === sel.selectedIndex));
+          li.innerHTML = '<span>' + esc(o.textContent) + '</span>' + (i === sel.selectedIndex ? CHECK : '');
+          li.addEventListener('mousemove', () => setActive(i));
+          li.addEventListener('mousedown', ev => ev.preventDefault());
+          li.addEventListener('click', () => choose(i));
+          list.appendChild(li);
+          return li;
+        });
+        function setActive(i) {
+          active = Math.max(0, Math.min(items.length - 1, i));
+          items.forEach((li, k) => li.classList.toggle('active', k === active));
+          btn.setAttribute('aria-activedescendant', items[active].id);
+          const li = items[active];
+          if (li.offsetTop < list.scrollTop) list.scrollTop = li.offsetTop - 6;
+          else if (li.offsetTop + li.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = li.offsetTop + li.offsetHeight - list.clientHeight + 6;
+        }
+        function choose(i) {
+          sel.selectedIndex = i;
+          sel.dispatchEvent(new Event('change', { bubbles: true }));
+          closeMenu(true);
+        }
+        (modal.open ? modal : document.body).appendChild(list);
+        const r = btn.getBoundingClientRect();
+        list.style.minWidth = r.width + 'px';
+        list.style.left = Math.min(r.left, window.innerWidth - Math.max(r.width, list.offsetWidth) - 8) + 'px';
+        const below = window.innerHeight - r.bottom - 12;
+        if (below < Math.min(list.scrollHeight, 280) && r.top > below) { list.style.bottom = (window.innerHeight - r.top + 6) + 'px'; list.style.maxHeight = Math.min(280, r.top - 16) + 'px'; }
+        else { list.style.top = (r.bottom + 6) + 'px'; list.style.maxHeight = Math.min(280, below) + 'px'; }
+        wrap.classList.add('open');
+        btn.setAttribute('aria-expanded', 'true');
+        openMenu = { wrap, btn, list, setActive: d => setActive(active + d), choose: () => choose(active), first: () => setActive(0), last: () => setActive(items.length - 1), find: ch => { const i = items.findIndex((li, k) => k > active && li.textContent.toLowerCase().startsWith(ch)); const j = i >= 0 ? i : items.findIndex(li => li.textContent.toLowerCase().startsWith(ch)); if (j >= 0) setActive(j); } };
+        setActive(active);
+      }
+      btn.addEventListener('click', () => { if (openMenu && openMenu.btn === btn) closeMenu(true); else open(); });
+      btn.addEventListener('keydown', ev => {
+        const k = ev.key;
+        const isOpen = openMenu && openMenu.btn === btn;
+        if (!isOpen && (k === 'ArrowDown' || k === 'ArrowUp' || k === 'Enter' || k === ' ')) { ev.preventDefault(); open(); return; }
+        if (!isOpen) return;
+        if (k === 'ArrowDown') { ev.preventDefault(); openMenu.setActive(1); }
+        else if (k === 'ArrowUp') { ev.preventDefault(); openMenu.setActive(-1); }
+        else if (k === 'Home') { ev.preventDefault(); openMenu.first(); }
+        else if (k === 'End') { ev.preventDefault(); openMenu.last(); }
+        else if (k === 'Enter' || k === ' ') { ev.preventDefault(); openMenu.choose(); }
+        else if (k === 'Escape') { ev.preventDefault(); ev.stopPropagation(); closeMenu(true); }
+        else if (k === 'Tab') closeMenu(false);
+        else if (k.length === 1) openMenu.find(k.toLowerCase());
+      });
+    });
+  }
+  document.addEventListener('mousedown', e => { if (openMenu && !openMenu.wrap.contains(e.target) && !openMenu.list.contains(e.target)) closeMenu(false); });
+  window.addEventListener('resize', () => closeMenu(false));
+  document.addEventListener('scroll', e => { if (openMenu && !openMenu.list.contains(e.target)) closeMenu(false); }, true);
 
   // ---------- Modals ----------
   const modal = document.getElementById('modal');
   function openModal(title, html) {
     modal.innerHTML = '<div class="m-head"><h2 id="modal-title">' + title + '</h2><button class="icon-btn" data-action="close" aria-label="Close">' + ICON.x + '</button></div><div class="m-body">' + html + '</div>';
+    closeMenu(false);
+    enhanceSelects(modal);
     if (!modal.open) modal.showModal();
-    const first = modal.querySelector('[autofocus], input:not([type=hidden]):not([type=radio]):not([type=checkbox]), select, textarea');
+    const first = modal.querySelector('[autofocus], input:not([type=hidden]):not([type=radio]):not([type=checkbox]):not([type=file]), .select-btn, textarea');
     if (first) first.focus();
   }
-  const closeModal = () => { if (modal.open) modal.close(); };
+  const closeModal = () => { closeMenu(false); if (modal.open) modal.close(); };
+  modal.addEventListener('cancel', e => { if (openMenu) { e.preventDefault(); closeMenu(true); } });
   modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
   modal.addEventListener('close', () => { if (Gallery.isOpen()) Gallery.refresh(); });
 
@@ -427,28 +560,30 @@
 
   function itemForm(it) {
     const e = it || { mode: 'undecided', priority: 'nice', category: 'other' };
-    const showMore = !!it;
+    const rupee = (id, name, val, extra) => '<div class="prefix"><span>\u20B9</span><input id="' + id + '" name="' + name + '" type="number" min="0" inputmode="numeric" placeholder="0" value="' + (val || '') + '"' + (extra || '') + '></div>';
+    const opt = (v, l, cur) => '<option value="' + v + '"' + (cur === v ? ' selected' : '') + '>' + l + '</option>';
+    const plan = (v, t, d) => '<label><input type="radio" name="mode" value="' + v + '"' + (e.mode === v ? ' checked' : '') + '><b>' + t + '</b><small>' + d + '</small></label>';
     openModal(it ? 'Edit find' : 'Add a find',
-      '<form data-form="item" data-id="' + (it ? it.id : '') + '" style="display:flex;flex-direction:column;gap:14px" novalidate>' +
-      '<div class="field"><label for="f-url">Product link</label><input id="f-url" name="url" required inputmode="url" autocomplete="off" placeholder="Paste the link from the store" value="' + esc(e.url) + '"' + (it ? '' : ' autofocus') + '>' +
+      '<form class="m-form" data-form="item" data-id="' + (it ? it.id : '') + '" novalidate>' +
+      '<div class="field"><label for="f-url">Product link</label><input id="f-url" name="url" type="text" required inputmode="url" autocomplete="off" placeholder="https://www.myntra.com/\u2026" value="' + esc(e.url) + '"' + (it ? '' : ' autofocus') + '>' +
       '<p class="fetch-status" id="fetch-status" aria-live="polite">' + (it ? '' : 'Paste a link and I\u2019ll fill in the photo, name and price.') + '</p></div>' +
       '<div class="link-preview" id="link-preview"' + (e.image ? '' : ' hidden') + '>' + (e.image ? '<img src="' + esc(e.image) + '" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.hidden=true">' : '') + '</div>' +
       '<input type="hidden" name="image" id="f-image" value="' + esc(e.image) + '">' +
-      '<div class="field"><label for="f-name">Name</label><input id="f-name" name="name" required maxlength="90" placeholder="e.g. Emerald jhumka earrings" value="' + esc(e.name) + '"></div>' +
-      '<div class="field"><label for="f-price">Price now (\u20B9)</label><input id="f-price" name="price" type="number" min="1" required inputmode="numeric" value="' + (e.price || '') + '"></div>' +
-      '<div class="field"><span class="lbl">What\u2019s the plan? <span class="hint">(optional)</span></span><div class="choice choice-3">' +
-      '<label><input type="radio" name="mode" value="undecided"' + (e.mode === 'undecided' ? ' checked' : '') + '><span><b>Not sure yet</b><span>Keep it while you decide.</span></span></label>' +
-      '<label><input type="radio" name="mode" value="sale"' + (e.mode === 'sale' ? ' checked' : '') + '><span><b>Wait for a sale</b><span>Ready when it drops to your price.</span></span></label>' +
-      '<label><input type="radio" name="mode" value="save"' + (e.mode === 'save' ? ' checked' : '') + '><span><b>Save up for it</b><span>Ready when you\u2019ve saved enough.</span></span></label></div></div>' +
-      '<details class="more"' + (showMore ? ' open' : '') + '><summary>More details <span class="hint">(all optional)</span></summary><div class="more-body">' +
-      '<div class="fields-2"><div class="field"><label for="f-target">Your price (\u20B9) <span class="hint">for sales</span></label><input id="f-target" name="target" type="number" min="0" inputmode="numeric" value="' + (e.target || '') + '"></div>' +
-      '<div class="field"><label for="f-saved">Saved so far (\u20B9)</label><input id="f-saved" name="saved" type="number" min="0" inputmode="numeric" value="' + (e.saved || '') + '"></div></div>' +
-      '<div class="fields-2"><div class="field"><label for="f-store">Store</label><input id="f-store" name="store" maxlength="40" placeholder="Filled in from the link" value="' + esc(e.store) + '"></div>' +
-      '<div class="field"><label for="f-cat">Category</label><select id="f-cat" name="category">' + Object.keys(CATEGORIES).map(k => '<option value="' + k + '"' + (e.category === k ? ' selected' : '') + '>' + CATEGORIES[k] + '</option>').join('') + '</select></div></div>' +
-      '<div class="fields-2"><div class="field"><label for="f-pri">How much do you want it?</label><select id="f-pri" name="priority"><option value="must"' + (e.priority === 'must' ? ' selected' : '') + '>Must have</option><option value="nice"' + (e.priority === 'nice' ? ' selected' : '') + '>Nice to have</option><option value="someday"' + (e.priority === 'someday' ? ' selected' : '') + '>Someday</option></select></div>' +
+      '<div class="fields-2"><div class="field"><label for="f-name">Name</label><input id="f-name" name="name" type="text" required maxlength="90" placeholder="Emerald jhumka earrings" value="' + esc(e.name) + '"></div>' +
+      '<div class="field"><label for="f-price">Price now</label>' + rupee('f-price', 'price', e.price, ' required') + '</div></div>' +
+      '<div class="field"><span class="lbl">What\u2019s the plan?</span><div class="choice" role="radiogroup">' +
+      plan('undecided', 'Not sure yet', 'Keep it while you decide.') +
+      plan('sale', 'Wait for a sale', 'Ready when it drops to your price.') +
+      plan('save', 'Save up for it', 'Ready when you\u2019ve saved enough.') + '</div></div>' +
+      '<details class="more"' + (it ? ' open' : '') + '><summary><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>More details <span class="hint">optional</span></summary><div class="more-body">' +
+      '<div class="fields-2"><div class="field"><label for="f-target">Your price</label>' + rupee('f-target', 'target', e.target) + '</div>' +
+      '<div class="field"><label for="f-saved">Saved so far</label>' + rupee('f-saved', 'saved', e.saved) + '</div></div>' +
+      '<div class="fields-2"><div class="field"><label for="f-store">Store</label><input id="f-store" name="store" type="text" maxlength="40" placeholder="From the link" value="' + esc(e.store) + '"></div>' +
+      '<div class="field"><label for="f-cat">Category</label><select id="f-cat" name="category">' + Object.keys(CATEGORIES).map(k => opt(k, CATEGORIES[k], e.category)).join('') + '</select></div></div>' +
+      '<div class="fields-2"><div class="field"><label for="f-pri">Priority</label><select id="f-pri" name="priority">' + opt('must', 'Must have', e.priority) + opt('nice', 'Nice to have', e.priority) + opt('someday', 'Someday', e.priority) + '</select></div>' +
       '<div class="field"><label for="f-sale">Watch during a sale</label><select id="f-sale" name="saleId">' + saleOptions(e.saleId) + '</select></div></div>' +
-      '<div class="field"><label for="f-img">Photo link <span class="hint">(if the photo didn\u2019t come through)</span></label><input id="f-img" inputmode="url" placeholder="Right-click the product photo \u2192 Copy image address" value="' + esc(e.image) + '"></div>' +
-      '<div class="field"><label for="f-notes">Notes <span class="hint">(size, colour, why you love it)</span></label><textarea id="f-notes" name="notes" maxlength="400">' + esc(e.notes) + '</textarea></div>' +
+      '<div class="field"><label for="f-img">Photo link</label><input id="f-img" type="text" inputmode="url" placeholder="Right-click the product photo \u2192 Copy image address" value="' + esc(e.image) + '"></div>' +
+      '<div class="field"><label for="f-notes">Notes</label><textarea id="f-notes" name="notes" maxlength="400" placeholder="Size, colour, why you love it">' + esc(e.notes) + '</textarea></div>' +
       '</div></details>' +
       '<div class="m-actions"><button type="button" class="btn btn-ghost" data-action="close">Cancel</button><button class="btn btn-red btn-lg" type="submit">' + (it ? 'Save changes' : 'Add to my list') + '</button></div></form>');
     wireLinkField(!it);
@@ -544,57 +679,61 @@
       return;
     }
     openModal('Wait for a sale',
-      '<form data-form="decide" data-id="' + it.id + '" style="display:flex;flex-direction:column;gap:14px"><p class="meta" style="margin:0">What would you happily pay for <b style="color:var(--ink)">' + esc(it.name) + '</b>? It\u2019s ' + money(it.price) + ' now.</p>' +
-      '<div class="field"><label for="d-target">Your price (\u20B9)</label><input id="d-target" name="target" type="number" min="1" required inputmode="numeric" value="' + Math.round(it.price * 0.8) + '"></div>' +
+      '<form data-form="decide" data-id="' + it.id + '" class="m-form"><p class="meta" style="margin:0">What would you happily pay for <b style="color:var(--ink)">' + esc(it.name) + '</b>? It\u2019s ' + money(it.price) + ' now.</p>' +
+      '<div class="field"><label for="d-target">Your price</label><div class="prefix"><span>\u20B9</span><input id="d-target" name="target" type="number" min="1" required inputmode="numeric" value="' + Math.round(it.price * 0.8) + '"></div></div>' +
       '<div class="field"><label for="d-sale">Watch during a sale <span class="hint">(optional)</span></label><select id="d-sale" name="saleId">' + saleOptions(it.saleId) + '</select></div>' +
       '<div class="m-actions"><button type="button" class="btn btn-ghost" data-action="close">Cancel</button><button class="btn btn-red btn-lg" type="submit">Wait for a sale</button></div></form>');
   }
 
   function priceForm(it) {
     openModal('Update price',
-      '<form data-form="price" data-id="' + it.id + '" style="display:flex;flex-direction:column;gap:14px"><p class="meta" style="margin:0">Checked the store? Enter what <b style="color:var(--ink)">' + esc(it.name) + '</b> costs today. It was ' + money(it.price) + '.</p>' +
-      '<div class="field"><label for="p-new">New price (\u20B9)</label><input id="p-new" name="price" type="number" min="1" required inputmode="numeric" value="' + it.price + '"></div>' +
+      '<form data-form="price" data-id="' + it.id + '" class="m-form"><p class="meta" style="margin:0">Checked the store? Enter what <b style="color:var(--ink)">' + esc(it.name) + '</b> costs today. It was ' + money(it.price) + '.</p>' +
+      '<div class="field"><label for="p-new">New price</label><div class="prefix"><span>\u20B9</span><input id="p-new" name="price" type="number" min="1" required inputmode="numeric" value="' + it.price + '"></div></div>' +
       '<div class="m-actions"><button type="button" class="btn btn-ghost" data-action="close">Cancel</button><button class="btn btn-red btn-lg" type="submit">Save price</button></div></form>');
   }
 
   function moneyForm(it) {
     openModal('Add money',
-      '<form data-form="money" data-id="' + it.id + '" style="display:flex;flex-direction:column;gap:14px"><p class="meta" style="margin:0">Saving for <b style="color:var(--ink)">' + esc(it.name) + '</b>: ' + money(it.saved || 0) + ' of ' + money(it.price) + ' so far.</p>' +
-      '<div class="field"><label for="m-amt">Amount (\u20B9)</label><input id="m-amt" name="amount" type="number" min="1" required inputmode="numeric" placeholder="500"></div>' +
+      '<form data-form="money" data-id="' + it.id + '" class="m-form"><p class="meta" style="margin:0">Saving for <b style="color:var(--ink)">' + esc(it.name) + '</b>: ' + money(it.saved || 0) + ' of ' + money(it.price) + ' so far.</p>' +
+      '<div class="field"><label for="m-amt">Amount</label><div class="prefix"><span>\u20B9</span><input id="m-amt" name="amount" type="number" min="1" required inputmode="numeric" placeholder="500"></div></div>' +
       '<div class="m-actions"><button type="button" class="btn btn-ghost" data-action="close">Cancel</button><button class="btn btn-red btn-lg" type="submit">Add to my savings</button></div></form>');
   }
 
   function buyForm(it) {
     openModal('You bought it!',
-      '<form data-form="buy" data-id="' + it.id + '" style="display:flex;flex-direction:column;gap:14px"><p class="meta" style="margin:0">Enjoy your <b style="color:var(--ink)">' + esc(it.name) + '</b>. How much did you pay?</p>' +
-      '<div class="field"><label for="b-paid">Price paid (\u20B9)</label><input id="b-paid" name="paid" type="number" min="0" required inputmode="numeric" value="' + it.price + '"></div>' +
+      '<form data-form="buy" data-id="' + it.id + '" class="m-form"><p class="meta" style="margin:0">Enjoy your <b style="color:var(--ink)">' + esc(it.name) + '</b>. How much did you pay?</p>' +
+      '<div class="field"><label for="b-paid">Price paid</label><div class="prefix"><span>\u20B9</span><input id="b-paid" name="paid" type="number" min="0" required inputmode="numeric" value="' + it.price + '"></div></div>' +
       '<div class="m-actions"><button type="button" class="btn btn-ghost" data-action="close">Cancel</button><button class="btn btn-red btn-lg" type="submit">Mark as bought</button></div></form>');
   }
 
   function saleForm(s) {
     const e = s || { start: todayStr(), end: todayStr() };
     openModal(s ? 'Edit sale' : 'Add a sale',
-      '<form data-form="sale" data-id="' + (s ? s.id : '') + '" style="display:flex;flex-direction:column;gap:14px">' +
-      '<div class="field"><label for="s-name">Sale name</label><input id="s-name" name="name" required maxlength="60" placeholder="e.g. Nykaa Pink Friday" value="' + esc(e.name) + '"></div>' +
+      '<form data-form="sale" data-id="' + (s ? s.id : '') + '" class="m-form">' +
+      '<div class="field"><label for="s-name">Sale name</label><input id="s-name" name="name" type="text" required maxlength="60" placeholder="e.g. Nykaa Pink Friday" value="' + esc(e.name) + '"></div>' +
       '<div class="fields-2"><div class="field"><label for="s-start">Starts</label><input id="s-start" name="start" type="date" required value="' + esc(e.start) + '"></div>' +
       '<div class="field"><label for="s-end">Ends</label><input id="s-end" name="end" type="date" required value="' + esc(e.end) + '"></div></div>' +
-      '<div class="field"><label for="s-stores">Stores <span class="hint">(optional)</span></label><input id="s-stores" name="stores" maxlength="60" value="' + esc(e.stores) + '"></div>' +
+      '<div class="field"><label for="s-stores">Stores <span class="hint">(optional)</span></label><input id="s-stores" name="stores" type="text" maxlength="60" value="' + esc(e.stores) + '"></div>' +
       '<div class="m-actions">' + (s ? '<button type="button" class="btn btn-danger left" data-action="delete-sale" data-id="' + s.id + '">Delete sale</button>' : '') +
       '<button type="button" class="btn btn-ghost" data-action="close">Cancel</button><button class="btn btn-red btn-lg" type="submit">' + (s ? 'Save' : 'Add sale') + '</button></div></form>');
   }
 
   function settingsModal() {
     const st = S.settings;
+    const pref = Theme.pref();
+    const seg = (v, l) => '<button type="button" data-action="theme" data-theme="' + v + '" aria-pressed="' + (pref === v) + '">' + l + '</button>';
     openModal('Settings',
-      '<div class="setting"><div><p><b>Sleep on it</b></p><p class="s">New finds wait before they can be ready to buy.</p></div><input type="checkbox" id="set-cool" ' + (st.coolOff ? 'checked' : '') + ' style="width:22px;height:22px;accent-color:#B0372B" aria-label="Sleep on it"></div>' +
+      '<div>' +
+      '<div class="setting"><div><p><b>Look</b></p><p class="s">Light, dark, or the same as your device.</p></div><div class="seg" role="group" aria-label="Theme">' + seg('light', 'Light') + seg('dark', 'Dark') + seg('system', 'Auto') + '</div></div>' +
+      '<div class="setting"><div><p><b>Sleep on it</b></p><p class="s">New finds wait before they can be ready to buy.</p></div><input type="checkbox" class="switch" id="set-cool" ' + (st.coolOff ? 'checked' : '') + ' aria-label="Sleep on it"></div>' +
       '<div class="setting"><div><p><b>Days to wait</b></p><p class="s">How long new finds rest.</p></div><div class="field"><input type="number" id="set-days" min="1" max="60" value="' + st.coolDays + '" aria-label="Days to wait"></div></div>' +
-      '<div class="setting" style="display:block"><p><b>Backup</b></p><p class="s" style="margin:2px 0 12px">Your list lives in this browser only. Download a backup now and then, and load it on another device to move your list.</p>' +
+      '<div class="setting" style="display:block"><p><b>Backup</b></p><p class="s" style="margin:2px 0 14px">Your list lives in this browser only. Download a backup now and then, and load it on another device to move your list.</p>' +
       '<div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-soft" data-action="export">Download backup</button><label class="btn btn-soft" style="cursor:pointer">Load a backup<input type="file" id="import" accept="application/json,.json" class="sr-only"></label>' +
-      '<button class="btn btn-danger" data-action="reset">Clear everything</button></div></div>');
+      '<button class="btn btn-danger" data-action="reset">Clear everything</button></div></div></div>');
   }
 
   function shortcutsModal() {
-    const rows = [['N', 'Add a find'], ['/', 'Search your finds'], ['G', 'Open the gallery'], ['F', 'My finds'], ['C', 'Sale calendar'], ['B', 'Bought'], ['1 \u2013 5', 'Switch tabs: Everything, Waiting, Saving, Deciding, Ready'], ['S', 'Settings'], ['?', 'Show these shortcuts'], ['Esc', 'Close a window or the gallery'], ['\u2190 \u2191 \u2192 \u2193', 'Move around in the gallery']];
+    const rows = [['N', 'Add a find'], ['/', 'Search your finds'], ['G', 'Open the gallery'], ['F', 'My finds'], ['C', 'Sale calendar'], ['B', 'Bought'], ['1 \u2013 5', 'Switch tabs: Everything, Waiting, Saving, Deciding, Ready'], ['D', 'Light or dark theme'], ['S', 'Settings'], ['?', 'Show these shortcuts'], ['Esc', 'Close a window or the gallery'], ['\u2190 \u2191 \u2192 \u2193', 'Move around in the gallery']];
     openModal('Keyboard shortcuts', '<ul class="keys">' + rows.map(([k, l]) => '<li><span>' + l + '</span><span>' + k.split(' ').map(x => x === '\u2013' ? x : kbd(x)).join(' ') + '</span></li>').join('') + '</ul>');
   }
 
@@ -695,6 +834,7 @@
       else if (k === 'ArrowUp') { ty += CH; e.preventDefault(); }
       else if (k === 'ArrowDown') { ty -= CH; e.preventDefault(); }
       else if (k === 'n' || k === 'N') { e.preventDefault(); itemForm(null); }
+      else if (k === 'd' || k === 'D') { e.preventDefault(); Theme.toggle(); }
     }
     let resizeT = 0;
     function onResize() { clearTimeout(resizeT); resizeT = setTimeout(() => { if (isOpen()) build(); }, 120); }
@@ -778,6 +918,8 @@
       case 'gallery': Gallery.open(); break;
       case 'close-gallery': Gallery.close(); break;
       case 'settings': settingsModal(); break;
+      case 'toggle-theme': Theme.toggle(); break;
+      case 'theme': Theme.set(el.dataset.theme); modal.querySelectorAll('[data-action="theme"]').forEach(b => b.setAttribute('aria-pressed', String(b === el))); break;
       case 'shortcuts': shortcutsModal(); break;
       case 'open': if (it) detail(it); break;
       case 'edit': if (it) itemForm(it); break;
@@ -876,7 +1018,7 @@
   });
 
   document.addEventListener('input', e => {
-    if (e.target.id === 'q') { U.q = e.target.value; const g = document.getElementById('grid'); if (g) g.innerHTML = gridHtml(); }
+    if (e.target.id === 'q') { U.q = e.target.value; const g = document.getElementById('grid'); if (g) g.innerHTML = gridHtml(); updateCount(); }
   });
 
   document.addEventListener('change', e => {
@@ -916,12 +1058,14 @@
     else if (k === 'c' || k === 'C') go('sales');
     else if (k === 'b' || k === 'B') go('bought');
     else if (k === 's' || k === 'S') { e.preventDefault(); settingsModal(); }
+    else if (k === 'd' || k === 'D') { e.preventDefault(); Theme.toggle(); }
     else if (k === '?') { e.preventDefault(); shortcutsModal(); }
     else if (tabs[k]) { U.tab = tabs[k]; U.view = 'finds'; render(); }
   });
 
   // Older saved data used a stamp-card setting; drop it quietly.
   if (S.settings.stampValue) { delete S.settings.stampValue; save(); }
+  Theme.apply();
   render();
   queuePhotos();
 })();
