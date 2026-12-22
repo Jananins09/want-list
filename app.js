@@ -49,7 +49,10 @@
   // Settings: sleep-on-it, top bar or side bar, list or grid.
   function readSettings(s) {
     s = s || {};
-    return { coolOff: s.coolOff !== false, coolDays: s.coolDays || 7, nav: s.nav === 'side' ? 'side' : 'top', view: s.view === 'list' ? 'list' : 'grid' };
+    const out = { coolOff: s.coolOff !== false, coolDays: s.coolDays || 7, nav: s.nav === 'side' ? 'side' : 'top', view: s.view === 'list' ? 'list' : 'grid' };
+    // Your own profile photo, if you picked one (a small square picture).
+    if (typeof s.avatar === 'string' && /^data:image\//.test(s.avatar) && s.avatar.length < 300000) out.avatar = s.avatar;
+    return out;
   }
   function freshState() {
     return { items: [], sales: DEFAULT_SALES.map(s => ({ id: uid(), ...s })), categories: readCats(null), settings: readSettings(null) };
@@ -678,7 +681,8 @@
       '<div class="btn-row"><button class="btn btn-line" data-action="export">Download backup</button><label class="btn btn-line" style="cursor:pointer">Load a backup<input type="file" id="import" accept="application/json,.json" class="sr-only"></label>' +
       '<button class="btn btn-danger" data-action="reset">Clear everything</button></div></section></div>' +
       '<div class="settings-col">' + salesPanel() + catsPanel() +
-      '<section class="panel"><h2>Keyboard shortcuts</h2>' + keysHtml() + '</section></div></div>';
+      '<section class="panel"><h2>Keyboard shortcuts</h2>' + keysHtml() + '</section></div></div>' +
+      '<footer class="page-foot"><span>Want List</span><a href="privacy.html" target="_blank" rel="noopener">Privacy</a><a href="terms.html" target="_blank" rel="noopener">Terms</a></footer>';
   }
   function sleepSelect() {
     const st = S.settings;
@@ -997,6 +1001,27 @@
         x.drawImage(im, 0, 0, w, h);
         URL.revokeObjectURL(url);
         resolve(c.toDataURL('image/jpeg', 0.82));
+      };
+      im.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+      im.src = url;
+    });
+  }
+  // A square, centred crop for your profile photo.
+  function readAvatar(file) {
+    return new Promise(resolve => {
+      if (!file || !/^image\//.test(file.type)) return resolve(null);
+      const url = URL.createObjectURL(file);
+      const im = new Image();
+      im.onload = () => {
+        const side = Math.min(im.naturalWidth, im.naturalHeight);
+        const sx = (im.naturalWidth - side) / 2, sy = (im.naturalHeight - side) / 2;
+        const c = document.createElement('canvas');
+        c.width = c.height = 256;
+        const x = c.getContext('2d');
+        x.fillStyle = '#fff'; x.fillRect(0, 0, 256, 256);
+        x.drawImage(im, sx, sy, side, side, 0, 0, 256, 256);
+        URL.revokeObjectURL(url);
+        resolve(c.toDataURL('image/jpeg', 0.85));
       };
       im.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
       im.src = url;
@@ -1722,6 +1747,7 @@
       case 'close': closeModal(); break;
       case 'account-menu': toggleAccountMenu(); break;
       case 'more': moreSheet(); break;
+      case 'avatar-reset': delete S.settings.avatar; save(); refreshViews(); toast('Using your Google photo.'); break;
       case 'toggle-theme-row': Theme.toggle(); moreSheet(); break;
       case 'sign-out': {
         toggleAccountMenu(false);
@@ -1827,6 +1853,13 @@
 
   document.addEventListener('change', e => {
     const id = e.target.id;
+    if (id === 'avatar-file' && e.target.files[0]) {
+      readAvatar(e.target.files[0]).then(url => {
+        if (!url) { toast('That photo couldn\u2019t be read. Try a JPG or PNG.'); return; }
+        S.settings.avatar = url; save(); refreshViews(); toast('Profile photo updated.');
+      });
+      e.target.value = '';
+    }
     if (id === 'w-sort') { U.wSort = e.target.value; refreshViews(); }
     if (id === 'w-bought') { U.wBought = e.target.checked; refreshViews(); }
     if (id === 'set-sleep') { const n = num(e.target.value); S.settings.coolOff = n > 0; if (n > 0) S.settings.coolDays = n; save(); refreshViews(); toast(n > 0 ? 'New finds rest for ' + n + (n === 1 ? ' day.' : ' days.') : 'Sleep on it is off.'); }
@@ -1893,7 +1926,8 @@
   const initial = n => esc(((n || '?').trim().charAt(0) || '?').toUpperCase());
   function avatarHtml(size) {
     const a = ACCOUNT || {};
-    const img = a.photo ? '<img src="' + esc(a.photo) + '" alt="" referrerpolicy="no-referrer" onerror="this.remove()">' : '';
+    const pic = (S.settings && S.settings.avatar) || a.photo;
+    const img = pic ? '<img src="' + esc(pic) + '" alt="" referrerpolicy="no-referrer" onerror="this.remove()">' : '';
     return '<span class="avatar" style="width:' + size + 'px;height:' + size + 'px;font-size:' + Math.round(size / 2.3) + 'px">' + initial(a.name || a.email) + img + '</span>';
   }
   const SYNC_TEXT = { saved: 'Saved to your account', saving: 'Saving\u2026', offline: 'Offline \u00B7 saves when you\u2019re back online', error: 'Couldn\u2019t save. Check your connection.' };
@@ -1924,12 +1958,14 @@
   function accountPanel() {
     if (!ACCOUNT) return '';
     return '<section class="panel acct-panel"><h2>Account</h2>' +
-      '<div class="acct-row">' + avatarHtml(52) + '<div class="grow"><p class="t">' + esc(ACCOUNT.name || 'You') + '</p><p class="s">' + esc(ACCOUNT.email) + ' \u00B7 signed in with Google</p>' +
+      '<div class="acct-row"><label class="avatar-edit" for="avatar-file" title="Change photo">' + avatarHtml(64) + '<span class="avatar-cam" aria-hidden="true">' + ICON.camera + '</span>' +
+      '<input id="avatar-file" type="file" accept="image/*" class="sr-only" aria-label="Choose a profile photo"></label><div class="grow"><p class="t">' + esc(ACCOUNT.name || 'You') + '</p><p class="s">' + esc(ACCOUNT.email) + ' \u00B7 signed in with Google</p>' +
       '<p class="s" data-sync>' + SYNC_TEXT[syncState] + '</p></div>' +
       '<button class="btn btn-line" data-action="sign-out">Sign out</button></div>' +
+      '<div class="btn-row"><label class="btn btn-line" for="avatar-file" style="cursor:pointer">' + ICON.camera + 'Change photo</label>' +
+      (S.settings.avatar ? '<button class="btn btn-ghost" data-action="avatar-reset">Use my Google photo</button>' : '') + '</div>' +
       '<p class="s" style="margin-top:14px">Your list is saved to your account, so it\u2019s the same on your phone and laptop. Only you can see it.</p>' +
-      '<div class="btn-row"><a class="btn btn-ghost" href="privacy.html" target="_blank" rel="noopener">Privacy</a><a class="btn btn-ghost" href="terms.html" target="_blank" rel="noopener">Terms</a>' +
-      '<button class="btn btn-danger" data-action="delete-account">Delete my account</button></div></section>';
+      '<div class="btn-row"><button class="btn btn-danger" data-action="delete-account">Delete my account</button></div></section>';
   }
 
   // ---------- Phone: bottom tab bar and the More sheet ----------
@@ -1955,7 +1991,8 @@
       row('sales', ICON.cal, 'Sale calendar', next ? (daysBetween(todayStr(), next.start) > 0 ? 'Next in ' + daysBetween(todayStr(), next.start) + ' days' : 'On now') : '') +
       row('gallery', ICON.gallery, 'Gallery') + row('bought', ICON.bag, 'Bought', bought ? String(bought) : '') + row('settings', ICON.gear, 'Settings') +
       '<button class="more-row" data-action="toggle-theme-row"><span class="more-ico">' + (Theme.resolved() === 'dark' ? ICON.sun : ICON.moon) + '</span><span class="grow">' + (Theme.resolved() === 'dark' ? 'Light theme' : 'Dark theme') + '</span></button>' +
-      '<p class="more-tip">Tip: in your browser menu, tap <b>Add to Home Screen</b> to get the app icon.</p></div>';
+      '<p class="more-tip">Tip: in your browser menu, tap <b>Add to Home Screen</b> to get the app icon.</p>' +
+      '<p class="more-links"><a href="privacy.html" target="_blank" rel="noopener">Privacy</a> \u00B7 <a href="terms.html" target="_blank" rel="noopener">Terms</a></p></div>';
     closeMenu(false);
     if (!modal.open) modal.showModal();
   }
@@ -2081,10 +2118,13 @@
       if (s === 'error' && Date.now() - lastSaveError > 60000) { lastSaveError = Date.now(); toast(SYNC_TEXT.error); }
     },
     signInError(e) { if (e) loginMessage(signInText(e)); },
-    loadError() {
+    loadError(e) {
       if (!CLOUD) return;
       show('out');
-      loginMessage('Couldn\u2019t open your list. Check your internet and refresh the page.');
+      const code = e && e.code || '';
+      loginMessage(code === 'permission-denied'
+        ? 'Signed in, but your list couldn\u2019t be opened: the database rules don\u2019t allow it yet. In Firebase \u2192 Firestore \u2192 Rules, publish the Want List rules.'
+        : 'Couldn\u2019t open your list. Check your internet and refresh the page.');
     }
   };
 
