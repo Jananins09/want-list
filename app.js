@@ -4,7 +4,7 @@
   'use strict';
 
   // ---------- Storage ----------
-  const KEY = 'wantlist.v1';
+  let KEY = 'wantlist.v1';
   const memory = {};
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return memory[k] || null; } },
@@ -77,6 +77,7 @@
   let warnedFull = false;
   const save = () => {
     const ok = store.set(KEY, JSON.stringify(S));
+    if (ACCOUNT && window.WantListCloud) { window.WantListCloud.save(S); return; }
     if (!ok && !warnedFull) { warnedFull = true; setTimeout(() => toast('Your browser\u2019s storage is full, so changes may not stay. Remove some uploaded photos or download a backup.'), 0); }
     if (ok) warnedFull = false;
   };
@@ -294,6 +295,10 @@
     chev: svg('<path d="m9 6 6 6-6 6"/>', 14, 2.4),
     hanger: svg('<path d="M12 7a2 2 0 1 1 2-2c0 1-1 1.5-2 2.3V9"/><path d="M12 9 3 15.5a1.2 1.2 0 0 0 .7 2.2h16.6a1.2 1.2 0 0 0 .7-2.2Z"/>', 18),
     keep: svg('<path d="M19.5 12.6 12 20l-7.5-7.4A5 5 0 1 1 12 6a5 5 0 1 1 7.5 6.6Z"/><path d="M12 10.5v.01"/>', 18),
+    logout: svg('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>', 16, 1.9),
+    plusBig: svg('<path d="M12 5v14M5 12h14"/>', 26, 2.2),
+    menu: svg('<path d="M4 7h16M4 12h16M4 17h16"/>', 22, 1.9),
+    camera: svg('<path d="M4 8h3l2-3h6l2 3h3v11H4Z"/><circle cx="12" cy="13" r="3.5"/>', 18, 1.8),
     upload: svg('<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>', 22, 1.8),
     expand: svg('<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>', 14, 2),
     minus: svg('<path d="M5 12h14"/>', 18, 2.2),
@@ -337,13 +342,14 @@
     return '<header class="top"><div class="brand">' + logo() + '<span class="date-pill">' + datePill() + '</span></div>' +
       '<nav class="nav" aria-label="Main">' + NAV.map(([v, l]) => '<button data-action="view" data-view="' + v + '"' + cur(v) + '>' + l + '</button>').join('') +
       '<button data-action="view" data-view="settings"' + cur('settings') + '>' + ICON.gear.replace(/width="19" height="19"/, 'width="16" height="16"') + 'Settings</button></nav>' +
-      '<div class="top-actions"><button class="icon-btn" data-action="toggle-theme" aria-label="Switch theme"></button>' + addBtn() + '</div></header>';
+      '<div class="top-actions"><button class="icon-btn" data-action="toggle-theme" aria-label="Switch theme"></button>' + addBtn() + avatarBtn() + '</div></header>';
   }
   function sidebar() {
     return '<aside class="sidebar">' + logo() + '<span class="date-pill">' + datePill() + '</span>' + addBtn() +
       '<nav class="side-nav" aria-label="Main">' + NAV.map(([v, l, ic]) => '<button data-action="view" data-view="' + v + '"' + cur(v) + '>' + ICON[ic] + l + '</button>').join('') + '</nav>' +
       '<div class="side-foot"><button class="side-link" data-action="view" data-view="settings"' + cur('settings') + '>' + ICON.gear + 'Settings</button>' +
-      '<button class="side-link" data-action="toggle-theme" aria-label="Switch theme"></button></div></aside>';
+      '<button class="side-link" data-action="toggle-theme" aria-label="Switch theme"></button>' +
+      (ACCOUNT ? '<div class="side-acct">' + avatarBtn() + '<div class="grow"><p class="t">' + esc(ACCOUNT.name || 'You') + '</p><p class="s">' + esc(ACCOUNT.email) + '</p></div></div>' : '') + '</div></aside>';
   }
 
   // ---------- My finds ----------
@@ -473,7 +479,7 @@
   // Make sure the selection still makes sense for what's shown.
   function fixSelection(items) {
     if (U.sel && !items.some(i => i.id === U.sel)) U.sel = null;
-    if (!U.sel && !isGrid() && !U.noAuto && items.length) U.sel = items[0].id;
+    if (!U.sel && !isGrid() && !U.noAuto && items.length && !isPhone()) U.sel = items[0].id;
   }
   function findsArea() {
     const items = filteredItems();
@@ -482,7 +488,7 @@
       return '<div class="empty"><h3>Nothing here' + (U.q ? ' for \u201C' + esc(U.q) + '\u201D' : '') + '</h3><p>' + (U.q ? 'Try another word, or clear the search.' : 'No finds in this group right now.') + '</p>' +
         '<div class="btn-row"><button class="btn btn-line" data-action="tab" data-tab="all">Show everything</button></div></div>';
     }
-    const sel = U.sel ? find(U.sel) : null;
+    const sel = U.sel && !isPhone() ? find(U.sel) : null;
     const left = isGrid() ? '<div class="grid">' + items.map(card).join('') + '</div>' : '<div class="list-card">' + items.map(row).join('') + '</div>';
     return '<div class="finds' + (sel ? ' split' : '') + '"><div class="finds-left">' + left + '</div>' +
       (sel ? '<div class="detail-col">' + detailHtml(sel, false) + '</div>' : '') + '</div>';
@@ -567,7 +573,7 @@
 
   // The shared layout: cards on the left, the open find beside them.
   function splitArea(items, render, extra) {
-    const sel = U.sel ? find(U.sel) : null;
+    const sel = U.sel && !isPhone() ? find(U.sel) : null;
     return '<div class="finds' + (sel ? ' split' : '') + (extra ? ' ' + extra : '') + '"><div class="finds-left"><div class="grid">' + items.map(render).join('') + '</div></div>' +
       (sel ? '<div class="detail-col">' + detailHtml(sel, false) + '</div>' : '') + '</div>';
   }
@@ -660,7 +666,7 @@
     const seg = (action, attr, v, l, on) => '<button data-action="' + action + '" data-' + attr + '="' + v + '" aria-pressed="' + on + '">' + l + '</button>';
     const navChoice = (v, l, mini) => '<button class="nav-choice" data-action="set-nav" data-v="' + v + '" aria-pressed="' + ((st.nav || 'top') === v) + '"><b>' + l + ((st.nav || 'top') === v ? '<span class="pill" style="padding:3px 9px;font-size:11px">On</span>' : '') + '</b>' + mini + '</button>';
     return '<div class="page-head"><div><h1>Settings</h1><p class="sub">Make Want List work the way you like.</p></div></div>' +
-      '<div class="settings-layout"><div class="settings-col">' +
+      '<div class="settings-layout"><div class="settings-col">' + accountPanel() +
       '<section class="panel"><h2>Navigation</h2><p class="s">Where the menu sits. Press ' + kbd('T') + ' to switch any time.</p><div class="nav-choices">' +
       navChoice('top', 'Top bar', '<span class="mini mini-top"><span class="bar1"></span><span class="body1"></span></span>') +
       navChoice('side', 'Side bar', '<span class="mini"><span class="side1"></span><span class="body1"></span></span>') + '</div></section>' +
@@ -720,9 +726,11 @@
     const gm = U.view === 'gallery' ? ' gallery-mode' : '';
     const body = '<main class="main view-' + U.view + '" id="main">' + VIEWS[U.view]() + '</main>';
     const app = document.getElementById('app');
-    app.innerHTML = S.settings.nav === 'side'
-      ? '<div class="shell">' + sidebar() + '<div class="wrap' + gm + '">' + body + '</div></div>'
-      : '<div class="wrap' + gm + '">' + header() + body + '</div>';
+    app.innerHTML = isPhone()
+      ? '<div class="wrap' + gm + '">' + phoneHeader() + body + '</div>' + tabbar()
+      : S.settings.nav === 'side'
+        ? '<div class="shell">' + sidebar() + '<div class="wrap' + gm + '">' + body + '</div></div>'
+        : '<div class="wrap' + gm + '">' + header() + body + '</div>';
     Theme.apply();
     if (U.view === 'settings' || U.view === 'wardrobe') enhanceSelects(app);
     if (U.view === 'gallery') { fitGallery(); const st = document.getElementById('g-stage'); if (st && galleryItems().length) Gallery.mount(st); }
@@ -730,7 +738,9 @@
   // The gallery fills the window from just under the top bar to the bottom edge.
   function fitGallery() {
     const g = document.querySelector('.gallery-wrap');
-    if (g) g.style.height = Math.max(420, window.innerHeight - g.getBoundingClientRect().top - window.scrollY) + 'px';
+    const bar = document.querySelector('.tabbar');
+    const under = bar && bar.offsetParent !== null ? bar.offsetHeight : 0;
+    if (g) g.style.height = Math.max(380, window.innerHeight - g.getBoundingClientRect().top - window.scrollY - under) + 'px';
   }
   window.addEventListener('resize', () => { if (U.view === 'gallery') fitGallery(); });
   const refreshViews = () => { const y = window.scrollY; const q = document.activeElement && document.activeElement.id === 'q'; render(); window.scrollTo(0, y); if (q) { const el = document.getElementById('q'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } } };
@@ -913,7 +923,9 @@
       '<div class="field"><span class="lbl">Photos <span class="hint">(from the link, or add your own)</span></span>' +
       '<div class="pz" id="photo-zone"><div class="pz-strip" id="link-preview"></div>' +
       '<label class="pz-drop" for="f-files">' + ICON.upload + '<span class="pz-t"><b>Drop photos here</b> or <u>browse</u></span><span class="pz-s">JPG, PNG or WebP \u00B7 you can also paste a photo</span>' +
-      '<input id="f-files" type="file" accept="image/*" multiple class="sr-only"></label></div></div>' +
+      '<input id="f-files" type="file" accept="image/*" multiple class="sr-only"></label>' +
+      '<div class="pz-phone"><label class="pz-btn" for="f-camera">' + ICON.camera + 'Take photo<input id="f-camera" type="file" accept="image/*" capture="environment" class="sr-only"></label>' +
+      '<label class="pz-btn" for="f-files">' + ICON.gallery + 'Choose photos</label></div></div></div>' +
       '<input type="hidden" name="image" id="f-image" value="' + esc(e.image) + '">' +
       '<input type="hidden" name="images" id="f-images" value="' + esc(JSON.stringify(photosOf(e))) + '">' +
       '<div class="fields-2 fields-name"><div class="field"><label for="f-name">Name</label><input id="f-name" name="name" type="text" required maxlength="90" placeholder="Emerald jhumka earrings" value="' + esc(e.name) + '"></div>' +
@@ -1079,6 +1091,8 @@
     if (manual) manual.addEventListener('input', () => { if (safeUrl(manual.value)) setPreviewImage(manual.value.trim()); });
     const files = document.getElementById('f-files');
     if (files) files.addEventListener('change', () => { addPhotoFiles(files.files); files.value = ''; });
+    const cam = document.getElementById('f-camera');
+    if (cam) cam.addEventListener('change', () => { addPhotoFiles(cam.files); cam.value = ''; });
   }
 
   function decideForm(it, mode) {
@@ -1586,6 +1600,7 @@
   }
 
   function select(id, focusDetail) {
+    if (isPhone()) { const it = find(id); if (it) openDetailModal(it); return; }
     U.sel = id; U.noAuto = false;
     updateFinds();
     const el = document.querySelector('[data-action="select"][data-id="' + id + '"]');
@@ -1615,7 +1630,7 @@
     const a = el.dataset.action, id = el.dataset.id;
     const it = id ? find(id) : null;
     switch (a) {
-      case 'view': go(el.dataset.view); break;
+      case 'view': toggleAccountMenu(false); go(el.dataset.view); break;
       case 'tab': U.tab = el.dataset.tab; if (U.view !== 'finds') { U.view = 'finds'; window.scrollTo(0, 0); } refreshViews(); break;
       case 'gtab': U.tab = el.dataset.tab; render(); break;
       case 'select': if (it) select(id); break;
@@ -1705,6 +1720,19 @@
       }
       case 'reset': ask({ danger: true, title: 'Clear everything?', text: 'This removes all your finds, bought things and sales from this browser. Download a backup first if you might want them.', ok: 'Clear everything' }).then(yes => { if (!yes) return; const keep = S.settings; S = freshState(); syncCats(); S.settings.nav = keep.nav; S.settings.view = keep.view; U.sel = null; save(); closeModal(); render(); toast('Cleared. Fresh start!'); }); break;
       case 'close': closeModal(); break;
+      case 'account-menu': toggleAccountMenu(); break;
+      case 'more': moreSheet(); break;
+      case 'toggle-theme-row': Theme.toggle(); moreSheet(); break;
+      case 'sign-out': {
+        toggleAccountMenu(false);
+        const go = () => window.WantListCloud && window.WantListCloud.signOut().then(() => toast('Signed out. See you soon.'));
+        if (window.WantListCloud) window.WantListCloud.flush().then(go, go);
+        break;
+      }
+      case 'delete-account':
+        ask({ danger: true, title: 'Delete your account?', text: 'This deletes your account and everything in it: every find, photo, sale and setting, on all your devices. It can\u2019t be undone. Download a backup first if you might want your list.', ok: 'Delete everything', cancel: 'Keep my account' })
+          .then(yes => { if (!yes || !window.WantListCloud) return; toast('Deleting\u2026'); window.WantListCloud.deleteAccount().then(() => toast('Your account and list are deleted.')).catch(err => { console.warn(err); toast('Couldn\u2019t delete just now. Try again.'); }); });
+        break;
     }
   });
 
@@ -1857,9 +1885,225 @@
     else if (tabs[k]) { U.tab = tabs[k]; if (U.view !== 'finds') U.view = 'finds'; refreshViews(); }
   });
 
-  // Older saved data used a stamp-card setting; drop it quietly.
-  if (S.settings.stampValue) { delete S.settings.stampValue; save(); }
+
+  // ---------- Your account (Google sign-in) ----------
+  let ACCOUNT = null;
+  let syncState = 'saved';
+  let lastSaveError = 0;
+  const initial = n => esc(((n || '?').trim().charAt(0) || '?').toUpperCase());
+  function avatarHtml(size) {
+    const a = ACCOUNT || {};
+    const img = a.photo ? '<img src="' + esc(a.photo) + '" alt="" referrerpolicy="no-referrer" onerror="this.remove()">' : '';
+    return '<span class="avatar" style="width:' + size + 'px;height:' + size + 'px;font-size:' + Math.round(size / 2.3) + 'px">' + initial(a.name || a.email) + img + '</span>';
+  }
+  const SYNC_TEXT = { saved: 'Saved to your account', saving: 'Saving\u2026', offline: 'Offline \u00B7 saves when you\u2019re back online', error: 'Couldn\u2019t save. Check your connection.' };
+  function accountMenu() {
+    if (!ACCOUNT) return '';
+    return '<div class="acct-menu" id="acct-menu" role="menu" hidden>' +
+      '<div class="acct-head">' + avatarHtml(44) + '<div class="grow"><p class="t">' + esc(ACCOUNT.name || 'You') + '</p><p class="s">' + esc(ACCOUNT.email) + '</p></div></div>' +
+      '<p class="acct-sync" data-sync>' + SYNC_TEXT[syncState] + '</p>' +
+      '<button role="menuitem" data-action="view" data-view="settings">' + ICON.gear + 'Settings</button>' +
+      '<button role="menuitem" data-action="sign-out">' + ICON.logout + 'Sign out</button></div>';
+  }
+  function avatarBtn() {
+    if (!ACCOUNT) return '';
+    return '<div class="acct"><button class="avatar-btn" data-action="account-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Your account: ' + esc(ACCOUNT.name || ACCOUNT.email) + '">' + avatarHtml(40) + '</button>' + accountMenu() + '</div>';
+  }
+  function toggleAccountMenu(force) {
+    const m = document.getElementById('acct-menu');
+    const b = document.querySelector('[data-action="account-menu"]');
+    if (!m || !b) return;
+    const open = force === undefined ? m.hidden : force;
+    m.hidden = !open;
+    b.setAttribute('aria-expanded', String(open));
+    if (open) { const f = m.querySelector('button'); if (f) f.focus(); }
+  }
+  document.addEventListener('pointerdown', e => { const m = document.getElementById('acct-menu'); if (m && !m.hidden && !e.target.closest('.acct')) toggleAccountMenu(false); });
+  document.addEventListener('keydown', e => { const m = document.getElementById('acct-menu'); if (e.key === 'Escape' && m && !m.hidden) { toggleAccountMenu(false); const b = document.querySelector('[data-action="account-menu"]'); if (b) b.focus(); } });
+
+  function accountPanel() {
+    if (!ACCOUNT) return '';
+    return '<section class="panel acct-panel"><h2>Account</h2>' +
+      '<div class="acct-row">' + avatarHtml(52) + '<div class="grow"><p class="t">' + esc(ACCOUNT.name || 'You') + '</p><p class="s">' + esc(ACCOUNT.email) + ' \u00B7 signed in with Google</p>' +
+      '<p class="s" data-sync>' + SYNC_TEXT[syncState] + '</p></div>' +
+      '<button class="btn btn-line" data-action="sign-out">Sign out</button></div>' +
+      '<p class="s" style="margin-top:14px">Your list is saved to your account, so it\u2019s the same on your phone and laptop. Only you can see it.</p>' +
+      '<div class="btn-row"><a class="btn btn-ghost" href="privacy.html" target="_blank" rel="noopener">Privacy</a><a class="btn btn-ghost" href="terms.html" target="_blank" rel="noopener">Terms</a>' +
+      '<button class="btn btn-danger" data-action="delete-account">Delete my account</button></div></section>';
+  }
+
+  // ---------- Phone: bottom tab bar and the More sheet ----------
+  const isPhone = () => window.matchMedia('(max-width: 720px)').matches;
+  function tabbar() {
+    const more = ['sales', 'gallery', 'bought', 'settings'].includes(U.view);
+    const tab = (v, label, icon) => '<button data-action="view" data-view="' + v + '" aria-current="' + (U.view === v ? 'page' : 'false') + '">' + icon + '<span>' + label + '</span></button>';
+    return '<nav class="tabbar" aria-label="Main">' + tab('finds', 'My finds', ICON.finds) + tab('wardrobe', 'Wardrobe', ICON.hanger) +
+      '<span class="tab-add"><button data-action="add" aria-label="Add a find">' + ICON.plusBig + '</button></span>' +
+      tab('keepsakes', 'Keepsakes', ICON.keep) +
+      '<button data-action="more" aria-current="' + (more ? 'page' : 'false') + '">' + ICON.menu + '<span>More</span></button></nav>';
+  }
+  function phoneHeader() {
+    return '<header class="top phone-top"><div class="brand">' + logo() + '</div><div class="top-actions">' + avatarBtn() + '</div></header>';
+  }
+  function moreSheet() {
+    const next = upcomingSales()[0];
+    const row = (v, icon, label, sub) => '<button class="more-row" data-action="view" data-view="' + v + '"><span class="more-ico">' + icon + '</span><span class="grow">' + label + '</span><span class="more-sub">' + (sub || '') + '</span>' + ICON.right + '</button>';
+    const bought = S.items.filter(i => i.status === 'bought').length;
+    modal.className = 'sheet';
+    modal.innerHTML = '<div class="m-body more-sheet">' +
+      (ACCOUNT ? '<div class="acct-head">' + avatarHtml(48) + '<div class="grow"><p class="t">' + esc(ACCOUNT.name || 'You') + '</p><p class="s">' + esc(ACCOUNT.email) + '</p></div><button class="btn btn-line btn-sm" data-action="sign-out">Sign out</button></div>' : '') +
+      row('sales', ICON.cal, 'Sale calendar', next ? (daysBetween(todayStr(), next.start) > 0 ? 'Next in ' + daysBetween(todayStr(), next.start) + ' days' : 'On now') : '') +
+      row('gallery', ICON.gallery, 'Gallery') + row('bought', ICON.bag, 'Bought', bought ? String(bought) : '') + row('settings', ICON.gear, 'Settings') +
+      '<button class="more-row" data-action="toggle-theme-row"><span class="more-ico">' + (Theme.resolved() === 'dark' ? ICON.sun : ICON.moon) + '</span><span class="grow">' + (Theme.resolved() === 'dark' ? 'Light theme' : 'Dark theme') + '</span></button>' +
+      '<p class="more-tip">Tip: in your browser menu, tap <b>Add to Home Screen</b> to get the app icon.</p></div>';
+    closeMenu(false);
+    if (!modal.open) modal.showModal();
+  }
+
+  // Swipe a sheet down to close it.
+  (function () {
+    let y0 = null, dy = 0;
+    modal.addEventListener('touchstart', e => {
+      if (!isPhone() || !modal.open) return;
+      const r = modal.getBoundingClientRect();
+      const t = e.touches[0];
+      if (t.clientY - r.top > 70 || modal.scrollTop > 0) { y0 = null; return; }
+      y0 = t.clientY; dy = 0;
+    }, { passive: true });
+    modal.addEventListener('touchmove', e => {
+      if (y0 === null) return;
+      dy = Math.max(0, e.touches[0].clientY - y0);
+      modal.style.transform = 'translateY(' + dy + 'px)';
+    }, { passive: true });
+    modal.addEventListener('touchend', () => {
+      if (y0 === null) return;
+      modal.style.transform = '';
+      if (dy > 90) closeModal();
+      y0 = null;
+    });
+  })();
+  window.matchMedia('(max-width: 720px)').addEventListener('change', () => { if (document.body.classList.contains('wl-in')) render(); });
+
+  // ---------- Sign in / out ----------
+  const CLOUD = !/[?&]local=1\b/.test(location.search) && location.protocol !== 'file:';
+  function show(state) {
+    document.body.classList.remove('wl-boot', 'wl-out', 'wl-in');
+    document.body.classList.add('wl-' + state);
+  }
+  function loginMessage(text) {
+    const el = document.getElementById('login-msg');
+    if (el) { el.textContent = text || ''; el.hidden = !text; }
+  }
+  function setSignInBusy(busy) {
+    const b = document.getElementById('login-btn');
+    if (b) { b.disabled = busy; b.querySelector('.lbl').textContent = busy ? 'Opening Google\u2026' : 'Continue with Google'; }
+  }
+  document.addEventListener('click', e => {
+    if (!e.target.closest('#login-btn')) return;
+    if (!window.WantListCloud) { loginMessage('Still connecting to Google. Try again in a moment.'); return; }
+    loginMessage('');
+    setSignInBusy(true);
+    window.WantListCloud.signIn().catch(err => { console.warn(err); loginMessage(signInText(err)); }).finally(() => setSignInBusy(false));
+  });
+  function signInText(err) {
+    const code = err && err.code || '';
+    if (code === 'auth/unauthorized-domain') return 'This web address isn\u2019t allowed to use Google sign-in yet. Add it in Firebase \u2192 Authentication \u2192 Settings \u2192 Authorized domains.';
+    if (code === 'auth/network-request-failed') return 'Couldn\u2019t reach Google. Check your internet and try again.';
+    return 'Sign-in didn\u2019t finish. Please try again.';
+  }
+
+  function legacyLocal() {
+    try { const d = JSON.parse(store.get('wantlist.v1') || 'null'); return d && Array.isArray(d.items) && d.items.length ? d : null; } catch (e) { return null; }
+  }
+  function useState(next) {
+    S = next;
+    syncCats();
+    S.items.forEach(i => { if (i.liked === undefined) i.liked = i.priority === 'must'; });
+    U.sel = null; U.view = U.view || 'finds';
+  }
+  window.WantListApp = {
+    loading() {
+      if (!CLOUD) return; show('boot'); },
+    async signedIn(user, data) {
+      if (!CLOUD) return;
+      ACCOUNT = user;
+      KEY = 'wantlist.u.' + user.uid;
+      if (!data.exists) {
+        const old = legacyLocal();
+        let state = freshState();
+        if (old && store.get('wantlist.moved.' + user.uid) !== 'yes') {
+          show('in');
+          document.getElementById('app').innerHTML = '';
+          const yes = await ask({ title: 'Bring your list along?', text: 'This device has ' + old.items.length + (old.items.length === 1 ? ' find' : ' finds') + ' saved from before you signed in. Move ' + (old.items.length === 1 ? 'it' : 'them') + ' into your account so ' + (old.items.length === 1 ? 'it shows' : 'they show') + ' on all your devices?', ok: 'Move my finds', cancel: 'Start fresh' });
+          if (yes) state = { items: old.items, sales: Array.isArray(old.sales) ? old.sales : state.sales, categories: readCats(old.categories), settings: readSettings(old.settings) };
+          store.set('wantlist.moved.' + user.uid, 'yes');
+        }
+        useState(state);
+        save();
+      } else {
+        const m = data.meta || {};
+        useState({ items: data.items, sales: Array.isArray(m.sales) ? m.sales : freshState().sales, categories: readCats(m.categories), settings: readSettings(m.settings) });
+        store.set(KEY, JSON.stringify(S));
+      }
+      show('in');
+      render();
+      queuePhotos();
+    },
+    signedOut() {
+      if (!CLOUD) return;
+      ACCOUNT = null;
+      KEY = 'wantlist.v1';
+      closeModal();
+      useState(freshState());
+      U.view = 'finds'; U.tab = 'all'; U.q = '';
+      document.getElementById('app').innerHTML = '';
+      show('out');
+    },
+    applyRemote(change) {
+      if (!CLOUD) return;
+      if (change.items) {
+        S.items = change.items;
+        S.items.forEach(i => { if (i.liked === undefined) i.liked = i.priority === 'must'; });
+      }
+      if (change.meta) {
+        if (Array.isArray(change.meta.sales)) S.sales = change.meta.sales;
+        S.categories = readCats(change.meta.categories);
+        S.settings = readSettings(change.meta.settings);
+        syncCats();
+      }
+      store.set(KEY, JSON.stringify(S));
+      const formOpen = modal.open && modal.querySelector('form');
+      if (!formOpen) { if (modal.open && modal.querySelector('.detail')) { const id = modal.querySelector('[data-action="heart"]'); const it = id && find(id.dataset.id); if (it) openDetailModal(it); else closeModal(); } refreshViews(); }
+    },
+    setSyncState(s) {
+      syncState = s;
+      document.querySelectorAll('[data-sync]').forEach(el => { el.textContent = SYNC_TEXT[s]; el.classList.toggle('warn', s === 'error'); });
+      if (s === 'error' && Date.now() - lastSaveError > 60000) { lastSaveError = Date.now(); toast(SYNC_TEXT.error); }
+    },
+    signInError(e) { if (e) loginMessage(signInText(e)); },
+    loadError() {
+      if (!CLOUD) return;
+      show('out');
+      loginMessage('Couldn\u2019t open your list. Check your internet and refresh the page.');
+    }
+  };
+
+  // ---------- Start ----------
+  if (S.settings.stampValue) { delete S.settings.stampValue; store.set(KEY, JSON.stringify(S)); }
   Theme.apply();
-  render();
-  queuePhotos();
+  if (!CLOUD) {
+    // Opened as a file or with ?local=1: works on this device only, no account.
+    show('in');
+    render();
+    queuePhotos();
+  } else {
+    show('boot');
+    // If Google sign-in can't load (no internet, blocked), say so instead of waiting forever.
+    setTimeout(() => {
+      if (!window.WantListCloud && !document.body.classList.contains('wl-in')) {
+        show('out');
+        loginMessage('Couldn\u2019t reach Google sign-in. Check your internet and refresh the page.');
+      }
+    }, 9000);
+  }
 })();

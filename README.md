@@ -9,6 +9,9 @@ A personal wishlist web app. Keep track of things you want to buy, wait for sale
 | `index.html` | The page itself |
 | `styles.css` | The look |
 | `app.js` | Everything the app does, including the gallery and keyboard shortcuts |
+| `cloud.js` | Google sign-in and saving each person's list to Firebase |
+| `privacy.html`, `terms.html` | Privacy and terms pages |
+| `manifest.webmanifest`, `icons/` | Lets people add the app to their phone's home screen |
 | `api/preview.js` | A small Vercel function that reads a product link and returns its photo, name and price |
 | `favicon.svg` | The heart icon in the browser tab |
 
@@ -30,7 +33,9 @@ Use the moon or sun button at the top, press D, or choose Light, Dark or Auto in
 
 ## Where your data lives
 
-Your list is saved in the browser you use (localStorage). Your phone and laptop each keep their own list. To move or back up your list, use **Settings → Download backup**, then **Load a backup** on the other device.
+People sign in with Google. Each person's list is saved in Firebase (Firestore) under `users/{their id}`, so it's the same on their phone and laptop, and the Firestore rules let only them read it. Uploaded photos are kept as small separate documents. A copy stays on the device, so the app opens quickly and works offline.
+
+To try the app without signing in (one device only), open it with `?local=1` on the end of the address.
 
 ## Sale dates
 
