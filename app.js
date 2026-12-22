@@ -37,8 +37,13 @@
 
   const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
+  // Settings: sleep-on-it, top bar or side bar, list or grid.
+  function readSettings(s) {
+    s = s || {};
+    return { coolOff: s.coolOff !== false, coolDays: s.coolDays || 7, nav: s.nav === 'side' ? 'side' : 'top', view: s.view === 'list' ? 'list' : 'grid' };
+  }
   function freshState() {
-    return { items: [], sales: DEFAULT_SALES.map(s => ({ id: uid(), ...s })), settings: { coolOff: true, coolDays: 7 } };
+    return { items: [], sales: DEFAULT_SALES.map(s => ({ id: uid(), ...s })), settings: readSettings(null) };
   }
   function load() {
     try {
@@ -49,13 +54,13 @@
       return {
         items: Array.isArray(d.items) ? d.items : [],
         sales: Array.isArray(d.sales) ? d.sales : base.sales,
-        settings: { coolOff: d.settings ? d.settings.coolOff !== false : true, coolDays: (d.settings && d.settings.coolDays) || 7 }
+        settings: readSettings(d.settings)
       };
     } catch (e) { return freshState(); }
   }
 
   let S = load();
-  const U = { view: 'finds', tab: 'all', q: '' };
+  const U = { view: 'finds', tab: 'all', q: '', sel: null, noAuto: false, calMonth: null };
   const save = () => store.set(KEY, JSON.stringify(S));
 
   // ---------- Helpers ----------
@@ -230,194 +235,333 @@
     return best;
   }
 
-  // ---------- Rendering ----------
-  const app = document.getElementById('app');
-  const kbd = k => '<kbd>' + k + '</kbd>';
+  // ---------- More icons and small pieces ----------
+  const svg = (d, s, w) => '<svg width="' + (s || 18) + '" height="' + (s || 18) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (w || 1.8) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+  Object.assign(ICON, {
+    left: svg('<path d="m15 6-6 6 6 6"/>', 16, 2.2),
+    right: svg('<path d="m9 6 6 6-6 6"/>', 16, 2.2),
+    close: svg('<path d="M18 6 6 18M6 6l12 12"/>', 16, 2.2),
+    cal: svg('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/>', 18),
+    bag: svg('<path d="M5 8h14l-1 13H6Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>', 18),
+    list: svg('<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>', 16, 2),
+    grid4: svg('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>', 16, 2),
+    finds: svg('<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><path d="M7.5 7.5h.01"/>', 18),
+    gallery: svg('<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>', 18),
+    chev: svg('<path d="m9 6 6 6-6 6"/>', 14, 2.4)
+  });
+  const kbd = k => '<kbd>' + esc(k) + '</kbd>';
+  const FAVC = ['#6558C9', '#C2415B', '#2F8F6B', '#C98A1E', '#3A6FB0', '#8B5CA8', '#D2691E'];
+  function storeFav(it) {
+    const name = storeName(it);
+    let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    const f = faviconFor(it.url);
+    return '<span class="fav-wrap" style="--letter:' + FAVC[h % FAVC.length] + '" aria-hidden="true">' + esc((name || '\u2022').charAt(0)) +
+      (f ? '<img src="' + esc(f) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' : '') + '</span>';
+  }
+  const tileClass = it => it.image ? ' has-photo' : '';
+  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  const PRIORITY = { must: 'Must have', nice: 'Nice to have', someday: 'Someday' };
+  const STATUS = { wait: 'Waiting for sale', save: 'Saving up', undecided: 'Still deciding', ready: 'Ready to buy', resting: 'Sleeping on it', bought: 'Bought', dropped: 'Let go' };
+  function statusLine(it, st) {
+    if (st === 'resting') { const d = restDaysLeft(it); return 'Resting \u00B7 ' + d + (d === 1 ? ' day' : ' days') + ' left'; }
+    const pr = progress(it, st);
+    const short = { wait: 'Waiting', save: 'Saving', undecided: 'Deciding', ready: 'Ready', bought: 'Bought', dropped: 'Let go' }[st];
+    return short + ' \u00B7 ' + pr.label.replace('still deciding \u00B7 ', '');
+  }
+  const heartBtn = it => '<button class="heart-btn' + (it.priority === 'must' ? ' on' : '') + '" data-action="heart" data-id="' + it.id + '" aria-pressed="' + (it.priority === 'must') + '" aria-label="' + (it.priority === 'must' ? 'Must have. Click to make it nice to have' : 'Mark as must have') + '">' + (it.priority === 'must' ? ICON.heart : ICON.heartLine) + '</button>';
+  const DAYNAMES = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
+  const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const datePill = () => { const d = new Date(); return DAYNAMES[d.getDay()] + ' \u00B7 ' + d.getDate() + ' ' + MONTHS[d.getMonth()].toUpperCase(); };
+  const isGrid = () => S.settings.view !== 'list';
+
+  // ---------- Header and side bar ----------
+  const NAV = [['finds', 'My finds', 'finds'], ['sales', 'Sale calendar', 'cal'], ['gallery', 'Gallery', 'gallery'], ['bought', 'Bought', 'bag']];
+  const logo = () => '<button class="logo" data-action="view" data-view="finds" aria-label="Want list, go to my finds">want list' + ICON.spark('currentColor', 17) + '</button>';
+  const cur = v => ' aria-current="' + (U.view === v ? 'page' : 'false') + '"';
+  const addBtn = () => '<button class="btn btn-accent" data-action="add">' + ICON.plus + 'Add a find ' + kbd('N') + '</button>';
 
   function header() {
-    const nav = [['finds', 'My finds'], ['sales', 'Sale calendar'], ['bought', 'Bought']];
-    return '<header class="top">' +
-      '<button class="logo" data-action="view" data-view="finds" aria-label="Want List home"><span>want list</span>' + ICON.spark('var(--red)', 18) + '</button>' +
-      '<nav class="nav" aria-label="Main">' + nav.map(([v, l]) => '<button data-action="view" data-view="' + v + '"' + (U.view === v ? ' aria-current="page"' : '') + '>' + l + '</button>').join('') +
-      '<button data-action="gallery">' + ICON.grid + 'Gallery</button></nav>' +
-      '<div class="top-actions">' +
-      '<button class="icon-btn" data-action="shortcuts" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">' + ICON.keys + '</button>' +
-      '<button class="icon-btn" data-action="toggle-theme" title="Light or dark (D)" aria-label="' + (Theme.resolved() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme') + '">' + (Theme.resolved() === 'dark' ? ICON.sun : ICON.moon) + '</button>' +
-      '<button class="icon-btn" data-action="settings" aria-label="Settings" title="Settings (S)">' + ICON.gear + '</button>' +
-      '<button class="btn btn-red" data-action="add" title="Add a find (N)">' + ICON.plus + 'Add a find' + kbd('N') + '</button></div>' +
-      '</header>';
+    return '<header class="top"><div class="brand">' + logo() + '<span class="date-pill">' + datePill() + '</span></div>' +
+      '<nav class="nav" aria-label="Main">' + NAV.map(([v, l]) => '<button data-action="view" data-view="' + v + '"' + cur(v) + '>' + l + '</button>').join('') +
+      '<button data-action="view" data-view="settings"' + cur('settings') + '>' + ICON.gear.replace(/width="19" height="19"/, 'width="16" height="16"') + 'Settings</button></nav>' +
+      '<div class="top-actions"><button class="icon-btn" data-action="toggle-theme" aria-label="Switch theme"></button>' + addBtn() + '</div></header>';
+  }
+  function sidebar() {
+    return '<aside class="sidebar">' + logo() + '<span class="date-pill">' + datePill() + '</span>' + addBtn() +
+      '<nav class="side-nav" aria-label="Main">' + NAV.map(([v, l, ic]) => '<button data-action="view" data-view="' + v + '"' + cur(v) + '>' + ICON[ic] + l + '</button>').join('') + '</nav>' +
+      '<div class="side-foot"><button class="side-link" data-action="view" data-view="settings"' + cur('settings') + '>' + ICON.gear + 'Settings</button>' +
+      '<button class="side-link" data-action="toggle-theme" aria-label="Switch theme"></button></div></aside>';
   }
 
-  function seal() {
-    return '<svg class="seal" width="104" height="104" viewBox="0 0 120 120" role="img" aria-label="Want List stamp">' +
-      '<defs><path id="rim" d="M60 60m-44 0a44 44 0 1 1 88 0a44 44 0 1 1-88 0"/></defs>' +
-      '<circle cx="60" cy="60" r="56" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="60" cy="60" r="32" fill="none" stroke="currentColor" stroke-width="1.5"/>' +
-      '<text font-family="DM Mono, monospace" font-size="10.5" letter-spacing="2.4" fill="currentColor"><textPath href="#rim">WANT LIST \u00B7 SAVE \u00B7 WAIT \u00B7 TREAT \u00B7</textPath></text>' +
-      '<path d="M60 74s-12-7.4-14.6-14.3C43.6 54.8 47 50 52 50c3.3 0 5.6 1.8 8 4.6 2.4-2.8 4.7-4.6 8-4.6 5 0 8.4 4.8 6.6 9.7C72 66.6 60 74 60 74Z" style="fill:var(--red)"/></svg>';
-  }
-
+  // ---------- My finds ----------
   function glance() {
     const act = activeItems();
     const c = counts();
-    const worth = act.reduce((a, i) => a + i.price, 0);
-    const saved = act.reduce((a, i) => a + (i.saved || 0), 0);
-    const row = (tab, label, n, color) => '<button class="glance-row" data-action="tab" data-tab="' + tab + '"><span class="dot" style="background:' + color + '"></span><span>' + label + '</span><b>' + n + '</b></button>';
-    return '<section class="panel panel-butter" aria-label="Your list at a glance">' +
-      '<p class="eyebrow" style="color:var(--butter-ink)">Your list at a glance ' + ICON.spark('var(--gold)', 12) + '</p>' +
-      '<p class="big-money">' + money(worth) + ' <small>across ' + act.length + (act.length === 1 ? ' find' : ' finds') + (saved ? ' \u00B7 ' + money(saved) + ' saved' : '') + '</small></p>' +
-      '<div class="glance">' +
-      row('ready', 'Ready to buy', c.ready, 'var(--bar-ready)') +
-      row('wait', 'Waiting for a sale', c.wait, 'var(--bar-wait)') +
-      row('save', 'Saving up', c.save, 'var(--bar-save)') +
-      row('undecided', 'Still deciding', c.undecided, 'var(--bar-und)') +
-      '</div></section>';
+    const total = act.reduce((s, i) => s + (i.price || 0), 0);
+    const saved = act.reduce((s, i) => s + (i.saved || 0), 0);
+    const stat = (tab, label, color) => '<button class="glance-stat" data-action="tab" data-tab="' + tab + '"><span><i class="dot" style="background:var(--' + color + ')"></i>' + label + '</span><b>' + c[tab] + '</b></button>';
+    return '<section class="glance" aria-label="Your list at a glance"><div><p class="label">Your list at a glance</p><p class="big-money">' + money(total) + ' <small>across ' + act.length + (act.length === 1 ? ' find' : ' finds') + ' \u00B7 ' + money(saved) + ' saved</small></p></div>' +
+      '<div class="glance-stats">' + stat('ready', 'Ready', 'ready') + stat('wait', 'Waiting', 'wait') + stat('save', 'Saving', 'save') + stat('undecided', 'Deciding', 'und') + '</div></section>';
   }
-
-  function card(it) {
-    const st = stateOf(it);
-    const pr = progress(it, st);
-    return '<button class="card s-' + st + '" data-action="open" data-id="' + it.id + '">' +
-      '<div class="tile' + (it.image ? ' has-photo' : '') + '">' + photo(it, 96) +
-      '<span class="chip">' + esc(chipText(it, st)) + '</span>' +
-      '<span class="heart" title="' + (it.priority === 'must' ? 'Must have' : 'Nice to have') + '">' + (it.priority === 'must' ? ICON.heart : ICON.heartLine) + '</span></div>' +
-      '<div class="card-body">' +
-      '<span class="card-title"><span class="name">' + esc(it.name) + '</span><span class="price">' + money(it.price) + '</span></span>' +
-      '<span class="meta">' + favImg(it, 14) + '<span>' + esc(storeName(it) || CATEGORIES[it.category] || '') + ' \u00B7 ' + esc(metaText(it)) + '</span></span>' +
-      (st === 'undecided' ? '' : '<span class="bar"><i style="width:' + pr.p + '%"></i></span>') +
-      '<span class="bar-label">' + esc(pr.label) + '</span>' +
-      '</div></button>';
+  const TABS = [['all', 'Everything', ''], ['wait', 'Waiting', 'wait'], ['save', 'Saving', 'save'], ['undecided', 'Deciding', 'und'], ['ready', 'Ready', 'ready']];
+  function filterChips(action) {
+    const c = counts();
+    return TABS.map(([t, l, col]) => '<button class="filter" data-action="' + action + '" data-tab="' + t + '" aria-pressed="' + (U.tab === t) + '">' + (col && U.tab !== t ? '<i class="dot" style="background:var(--' + col + ')"></i>' : '') + l + ' <span class="n">' + c[t] + '</span></button>').join('');
   }
-
+  function toolbar() {
+    return '<div class="toolbar"><div class="filters" role="group" aria-label="Show">' + filterChips('tab') + '</div>' +
+      '<div class="tools"><label class="search">' + ICON.search + '<span class="sr-only">Search your finds</span><input id="q" type="search" placeholder="Search your finds" autocomplete="off" value="' + esc(U.q) + '">' + kbd('/') + '</label>' +
+      '<div class="seg" role="group" aria-label="Show finds as"><button data-action="set-view" data-v="list" aria-pressed="' + !isGrid() + '">' + ICON.list + 'List</button><button data-action="set-view" data-v="grid" aria-pressed="' + isGrid() + '">' + ICON.grid4 + 'Grid</button></div></div></div>';
+  }
+  const ORDER = { ready: 0, resting: 1, wait: 2, save: 3, undecided: 4 };
   function filteredItems() {
     const q = U.q.trim().toLowerCase();
-    const order = { ready: 0, resting: 1, wait: 2, save: 3, undecided: 4 };
-    return activeItems()
-      .filter(it => U.tab === 'all' || tabOf(stateOf(it)) === U.tab)
-      .filter(it => !q || (it.name + ' ' + storeName(it) + ' ' + (CATEGORIES[it.category] || '')).toLowerCase().includes(q))
-      .sort((a, b) => {
-        const d = order[stateOf(a)] - order[stateOf(b)];
-        if (d) return d;
-        if ((a.priority === 'must') !== (b.priority === 'must')) return a.priority === 'must' ? -1 : 1;
-        return String(b.addedAt).localeCompare(String(a.addedAt));
-      });
+    return activeItems().filter(it => {
+      const st = stateOf(it);
+      if (U.tab !== 'all' && tabOf(st) !== U.tab) return false;
+      if (!q) return true;
+      return [it.name, storeName(it), it.notes, CATEGORIES[it.category]].join(' ').toLowerCase().includes(q);
+    }).sort((a, b) => (ORDER[stateOf(a)] - ORDER[stateOf(b)]) || String(b.addedAt).localeCompare(String(a.addedAt)));
+  }
+  function card(it) {
+    const st = stateOf(it);
+    return '<div class="card s-' + st + '" role="button" tabindex="0" data-action="select" data-id="' + it.id + '" aria-current="' + (U.sel === it.id) + '" aria-label="' + esc(it.name) + ', ' + money(it.price) + '">' +
+      '<div class="tile' + tileClass(it) + '">' + photo(it, 96) + heartBtn(it) + '</div>' +
+      '<div class="card-body"><div class="card-title"><span class="name">' + esc(it.name) + '</span><span class="price">' + money(it.price) + '</span></div>' +
+      '<div class="store">' + storeFav(it) + '<span>' + esc(storeName(it) || CATEGORIES[it.category]) + '</span></div>' +
+      '<div class="status-line"><i class="st-dot"></i><span>' + esc(statusLine(it, st)) + '</span></div></div></div>';
+  }
+  function row(it) {
+    const st = stateOf(it);
+    return '<div class="row s-' + st + '" role="button" tabindex="0" data-action="select" data-id="' + it.id + '" aria-current="' + (U.sel === it.id) + '">' +
+      '<span class="thumb' + tileClass(it) + '">' + photo(it, 40) + '</span>' +
+      '<span class="grow"><span class="name">' + esc(it.name) + '</span><span class="store">' + storeFav(it) + '<span>' + esc(storeName(it) || CATEGORIES[it.category]) + '</span></span>' +
+      '<span class="status-line"><i class="st-dot"></i><span>' + esc(statusLine(it, st)) + '</span></span></span>' +
+      '<span class="price">' + money(it.price) + '</span></div>';
   }
 
-  function updateCount() {
-    const el = document.getElementById('count');
-    if (!el) return;
-    const n = filteredItems().length;
-    el.textContent = n + (n === 1 ? ' find' : ' finds') + (U.q ? ' found' : '');
-  }
-  function gridHtml() {
-    if (!S.items.length) {
-      return '<div class="empty">' + ICON.spark('var(--red)', 28) +
-        '<h3>Your wishlist is empty</h3><p>Paste the link of the next thing you fall for. Want List fills in the photo, name and price, and keeps an eye on it with you.</p>' +
-        '<div class="row"><button class="btn btn-red btn-lg" data-action="add">' + ICON.plus + 'Add your first find' + kbd('N') + '</button><button class="btn btn-soft btn-lg" data-action="sample">Try with sample finds</button></div></div>';
+  function saleCard(it) {
+    const sale = saleById(it.saleId);
+    const url = safeUrl(it.url);
+    const shop = storeName(it) || 'store';
+    const open = url ? '<a class="link" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">Open in ' + esc(shop) + ' \u2197</a>' : '';
+    if (sale) {
+      const t = todayStr();
+      let when;
+      if (sale.end < t) when = 'Ended ' + fmtDate(sale.end);
+      else { const d = daysBetween(t, sale.start); when = d > 0 ? 'Starts in ' + d + (d === 1 ? ' day' : ' days') + ' \u00B7 ' + fmtDate(sale.start) : 'On now \u00B7 ends ' + fmtDate(sale.end); }
+      return '<div class="sale-card"><span class="sale-ico">' + ICON.cal + '</span><div class="grow"><p class="t">' + esc(sale.name) + '</p><p class="s">' + when + '</p></div>' + open + '</div>';
     }
-    const list = filteredItems();
-    if (!list.length) {
-      const msg = U.q ? 'Nothing matches \u201C' + esc(U.q) + '\u201D.' : { wait: 'Nothing is waiting for a sale.', save: 'You aren\u2019t saving up for anything right now.', undecided: 'No maybes right now. You know what you want!', ready: 'Nothing has hit your price yet. Patience pays!', all: 'Everything is bought or let go. Time for a new find?' }[U.tab];
-      return '<div class="empty"><h3>All quiet here</h3><p>' + msg + '</p></div>';
+    if (!url) return '';
+    return '<div class="sale-card"><span class="sale-ico">' + storeFav(it) + '</span><div class="grow"><p class="t">' + esc(shop) + '</p><p class="s">' + (it.mode === 'sale' ? 'Not watching a sale yet \u00B7 pick one in Edit' : 'Check the price now and then') + '</p></div>' + open + '</div>';
+  }
+
+  // The stacked detail panel. Shown beside your finds, or in a window from Bought and Gallery.
+  function detailHtml(it, inModal) {
+    const st = stateOf(it);
+    const pr = progress(it, st);
+    const act = st !== 'bought' && st !== 'dropped';
+    const shop = storeName(it);
+    const list = inModal ? [] : filteredItems();
+    const idx = list.findIndex(i => i.id === it.id);
+    const hist = (it.history || []).slice().reverse().slice(0, 5);
+    const head = inModal
+      ? '<p class="count">' + esc(STATUS[st]) + '</p><h2 id="modal-title">' + esc(it.name) + '</h2>'
+      : '<p class="count">Find ' + (idx + 1) + ' of ' + list.length + '</p><h2>' + esc(it.name) + '</h2>';
+    const nav = inModal
+      ? '<button class="icon-btn sm" data-action="close" aria-label="Close">' + ICON.close + '</button>'
+      : '<button class="icon-btn sm" data-action="prev" aria-label="Previous find (K)"' + (list.length < 2 ? ' disabled' : '') + '>' + ICON.left + '</button>' +
+        '<button class="icon-btn sm" data-action="next" aria-label="Next find (J)"' + (list.length < 2 ? ' disabled' : '') + '>' + ICON.right + '</button>' +
+        '<button class="icon-btn sm" data-action="deselect" aria-label="Close (Esc)">' + ICON.close + '</button>';
+    const img = it.image ? '<img class="blur" src="' + esc(it.image) + '" alt="" aria-hidden="true" referrerpolicy="no-referrer" onerror="this.remove()"><img class="main" src="' + esc(it.image) + '" alt="' + esc(it.name) + '" referrerpolicy="no-referrer" onerror="this.parentNode.querySelectorAll(\'img\').forEach(function(i){i.remove()})">' : '';
+    let body;
+    if (st === 'undecided') {
+      body = '<div class="decide"><p>Do you still want it?</p><div class="decide-row">' +
+        '<button class="btn btn-line" data-action="decide" data-mode="sale" data-id="' + it.id + '">Yes, wait for a sale</button>' +
+        '<button class="btn btn-line" data-action="decide" data-mode="save" data-id="' + it.id + '">Yes, save up for it</button>' +
+        '<button class="btn btn-ghost" data-action="letgo" data-id="' + it.id + '">No, let it go</button></div></div>';
+    } else if (act) {
+      body = '<div><div class="bar"><i style="width:' + pr.p + '%"></i></div><div class="bar-row"><span>' + esc(cap(pr.label)) + '</span><span>' + pr.p + '% of the way</span></div></div>';
+    } else {
+      body = '<p class="note">' + (st === 'bought' ? 'Bought on ' + fmtDate(it.boughtAt || todayStr()) + ' for ' + money(it.paid || it.price) + '.' : 'You let this one go.') + '</p>';
     }
-    return '<div class="grid">' + list.map(card).join('') + '</div>';
+    return '<article class="detail s-' + st + '">' +
+      '<div class="d-head"><div>' + head + '</div><div class="d-nav">' + nav + '</div></div>' +
+      '<div class="d-photo' + tileClass(it) + '">' + doodle(it.category, 120) + img + heartBtn(it) + '</div>' +
+      '<div class="d-meta"><div class="store">' + storeFav(it) + '<span>' + esc([shop, CATEGORIES[it.category], PRIORITY[it.priority || 'nice']].filter(Boolean).join(' \u00B7 ')) + '</span></div>' +
+      '<span class="pill"><i class="st-dot"></i>' + esc(STATUS[st]) + '</span></div>' +
+      '<div class="d-stats"><div><p>' + (st === 'bought' ? 'Paid' : 'Price now') + '</p><b>' + money(st === 'bought' ? (it.paid || it.price) : it.price) + '</b></div>' +
+      '<div><p>' + (it.mode === 'save' ? 'Goal' : 'Your price') + '</p><b>' + (it.mode === 'save' ? money(it.price) : (it.target ? money(it.target) : '\u2014')) + '</b></div>' +
+      '<div><p>Saved</p><b>' + money(it.saved || 0) + '</b></div></div>' +
+      body +
+      (st === 'resting' ? '<p class="resting">It\u2019s ready, but it\u2019s still resting. Give it ' + restDaysLeft(it) + ' more ' + (restDaysLeft(it) === 1 ? 'day' : 'days') + ' and see if you still love it.</p>' : '') +
+      saleCard(it) +
+      (it.notes ? '<p class="note">' + esc(it.notes) + '</p>' : '') +
+      (hist.length > 1 ? '<div><p class="eyebrow" style="margin-bottom:6px">Price history</p><ul class="history">' + hist.map(h => '<li><span>' + fmtDate(h.date) + '</span><span>' + money(h.price) + '</span></li>').join('') + '</ul></div>' : '') +
+      '<div class="d-actions">' +
+      (act ? '<button class="btn btn-ghost" data-action="edit" data-id="' + it.id + '">Edit</button>' +
+        '<span class="push"></span>' +
+        (it.mode === 'save' ? '<button class="btn btn-line" data-action="money" data-id="' + it.id + '">+ Add money</button>' : '<button class="btn btn-line" data-action="price" data-id="' + it.id + '">Update price</button>') +
+        '<button class="btn btn-accent" data-action="buy" data-id="' + it.id + '">I bought it</button>'
+        : '<span class="push"></span><button class="btn btn-line" data-action="restore" data-id="' + it.id + '">Back to my list</button>') +
+      '</div>' +
+      '<div class="d-foot">' +
+      (act && it.mode === 'save' ? '<button data-action="price" data-id="' + it.id + '">Update price</button>' : '') +
+      (safeUrl(it.url) ? '<button data-action="refetch" data-id="' + it.id + '">Refresh photo</button>' : '') +
+      (act && st !== 'undecided' ? '<button data-action="letgo" data-id="' + it.id + '">I don\u2019t want it anymore</button>' : '') +
+      '<button class="del" data-action="delete" data-id="' + it.id + '">Delete</button></div></article>';
   }
 
-  function itemsForSale(s) { return activeItems().filter(i => i.saleId === s.id); }
-  function ticket(s) {
-    const n = itemsForSale(s).length;
-    const t = todayStr();
-    const when = s.start <= t ? 'on now' : 'in ' + daysBetween(t, s.start) + ' days';
-    const d = toDate(s.start);
-    return '<button class="ticket" data-action="edit-sale" data-id="' + s.id + '"><div class="ticket-date"><span>' + MONTHS[d.getMonth()] + '</span><b>' + d.getDate() + '</b></div>' +
-      '<div class="ticket-info"><p class="t">' + esc(s.name) + '</p><p class="s">' + (n ? n + (n === 1 ? ' find' : ' finds') + ' on your list \u00B7 ' : '') + when + '</p></div></button>';
+  // Make sure the selection still makes sense for what's shown.
+  function fixSelection(items) {
+    if (U.sel && !items.some(i => i.id === U.sel)) U.sel = null;
+    if (!U.sel && !isGrid() && !U.noAuto && items.length) U.sel = items[0].id;
   }
-
+  function findsArea() {
+    const items = filteredItems();
+    fixSelection(items);
+    if (!items.length) {
+      return '<div class="empty"><h3>Nothing here' + (U.q ? ' for \u201C' + esc(U.q) + '\u201D' : '') + '</h3><p>' + (U.q ? 'Try another word, or clear the search.' : 'No finds in this group right now.') + '</p>' +
+        '<div class="btn-row"><button class="btn btn-line" data-action="tab" data-tab="all">Show everything</button></div></div>';
+    }
+    const sel = U.sel ? find(U.sel) : null;
+    const left = isGrid() ? '<div class="grid">' + items.map(card).join('') + '</div>' : '<div class="list-card">' + items.map(row).join('') + '</div>';
+    return '<div class="finds' + (sel ? ' split' : '') + '"><div class="finds-left">' + left + '</div>' +
+      (sel ? '<div class="detail-col">' + detailHtml(sel, false) + '</div>' : '') + '</div>';
+  }
+  function updateFinds() {
+    const a = document.getElementById('finds-area');
+    if (a) a.innerHTML = findsArea();
+  }
   function viewFinds() {
-    const c = counts();
-    const readyNow = activeItems().filter(i => stateOf(i) === 'ready').length;
-    const note = readyNow ? readyNow + (readyNow === 1 ? ' find hit your price!' : ' finds hit your price!') : (c.ready ? 'almost there, resting a few days' : c.undecided ? c.undecided + ' maybe' + (c.undecided === 1 ? '' : 's') + ' to make up your mind on' : 'patience pays \u2661');
-    const d = new Date();
-    const dateStr = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getDay()] + ' \u00B7 ' + d.getDate() + ' ' + MONTHS[d.getMonth()];
-    const tabs = [['all', 'Everything'], ['wait', 'Waiting for sale'], ['save', 'Saving up'], ['undecided', 'Still deciding'], ['ready', 'Ready to buy']];
-    const drop = biggestDrop();
-    const sales = upcomingSales().slice(0, 3);
-
-    return '<div class="hero-row">' +
-      '<section class="panel panel-blush hero">' + ICON.spark('var(--red)', 26).replace('<svg', '<svg class="spark"') + seal() +
-      '<div><p class="eyebrow">' + esc(dateStr) + '</p><h1>Treat yourself, <i>the smart way.</i></h1></div>' +
-      '<div class="hero-foot">' + (c.ready ? '<button class="btn btn-red btn-lg" data-action="tab" data-tab="ready">See what\u2019s ready \u2192</button>' : '<button class="btn btn-red btn-lg" data-action="add">' + ICON.plus + 'Add a find</button>') +
-      (activeItems().length ? '<button class="btn btn-line btn-lg" data-action="gallery">' + ICON.grid + 'Open gallery</button>' : '') +
-      '<p class="hand">' + esc(note) + '</p></div></section>' +
-      glance() + '</div>' +
-
-      '<div class="main-row"><section class="finds" aria-label="Your finds">' +
-      '<div class="tabs" role="tablist">' + tabs.map(([id, l]) => '<button class="tab" role="tab" data-action="tab" data-tab="' + id + '" aria-selected="' + (U.tab === id) + '">' + l + '<span class="n">' + c[id] + '</span></button>').join('') + '</div>' +
-      '<div class="sheet">' + (S.items.length ? '<div class="sheet-tools"><label class="search">' + ICON.search + '<span class="sr-only">Search your finds</span><input id="q" type="search" placeholder="Search finds or stores" autocomplete="off" value="' + esc(U.q) + '">' + kbd('/') + '</label><p class="result-count" id="count"></p></div>' : '') +
-      '<div id="grid">' + gridHtml() + '</div></div></section>' +
-
-      '<aside class="side">' +
-      (drop ? '<div class="panel panel-white drop"><div class="drop-ico">' + ICON.drop + '</div><div><p class="eyebrow" style="color:var(--green)">Price drop</p><p><b>' + esc(drop.it.name) + '</b> fell ' + money(drop.diff) + ' since you added it. Time to treat yourself?</p></div></div>' : '') +
-      '<div class="panel panel-sky stack"><div style="display:flex;justify-content:space-between;align-items:center"><h2>Sales ahead</h2>' + ICON.spark('var(--ink)', 20) + '</div>' +
-      (sales.length ? sales.map(ticket).join('') : '<p class="meta">No sales on the calendar. Add one in Sale calendar.</p>') +
-      '<button class="btn btn-ghost" data-action="view" data-view="sales" style="align-self:flex-start;padding:0">See the full calendar \u2192</button></div>' +
-      (S.settings.coolOff ? '<div class="panel panel-white"><p class="eyebrow">Sleep on it</p><p class="serif-note">New finds rest for ' + S.settings.coolDays + ' days before you can buy them.</p><p class="hand" style="font-size:22px;color:var(--red);transform:none;margin-top:8px">still love it? go for it \u2661</p></div>' : '') +
-      '</aside></div>';
+    if (!activeItems().length) {
+      const had = S.items.length > 0;
+      return '<div class="empty" style="padding:72px 24px">' + ICON.spark('var(--logo)', 34) + '<h3>' + (had ? 'Your list is clear' : 'What are you wishing for?') + '</h3>' +
+        '<p>' + (had ? 'Everything is bought or let go. Add the next thing you love.' : 'Paste a product link and I\u2019ll fill in the photo, name and price. Then wait for a sale, save up, or sleep on it.') + '</p>' +
+        '<div class="btn-row">' + addBtn() + (had ? '' : '<button class="btn btn-line" data-action="sample">Try with sample finds</button>') + '</div></div>';
+    }
+    return glance() + toolbar() + '<div id="finds-area">' + findsArea() + '</div>';
   }
 
+  // ---------- Sale calendar ----------
   function viewSales() {
     const t = todayStr();
-    const sorted = S.sales.slice().sort((a, b) => a.start.localeCompare(b.start));
-    const up = sorted.filter(s => s.end >= t);
-    const past = sorted.filter(s => s.end < t);
+    const all = S.sales.slice().sort((a, b) => a.start.localeCompare(b.start));
+    const upcoming = all.filter(s => s.end >= t);
+    const past = all.filter(s => s.end < t);
+    const next = upcoming[0];
     const row = s => {
-      const d = toDate(s.start);
+      const watched = activeItems().filter(i => i.saleId === s.id);
+      const d0 = toDate(s.start);
       const live = s.start <= t && s.end >= t;
-      const days = daysBetween(t, s.start);
-      const items = itemsForSale(s);
-      const pill = live ? '<span class="pill pill-live">On now</span>' : (s.end < t ? '<span class="pill">Over</span>' : '<span class="pill' + (days <= 14 ? ' pill-soon' : '') + '">In ' + days + (days === 1 ? ' day' : ' days') + '</span>');
-      return '<div class="row-card"><div class="date-block"><span>' + MONTHS[d.getMonth()] + '</span><b>' + d.getDate() + '</b></div>' +
-        '<div class="grow"><p class="t">' + esc(s.name) + '</p><p class="s">' + fmtDate(s.start) + (s.end !== s.start ? ' \u2013 ' + fmtDate(s.end) : '') + (s.stores ? ' \u00B7 ' + esc(s.stores) : '') + '</p>' +
-        (items.length ? '<p class="s" style="color:var(--ink);margin-top:6px">Watching: ' + items.map(i => esc(i.name)).join(', ') + '</p>' : '') + '</div>' +
-        pill + '<button class="btn btn-soft" data-action="edit-sale" data-id="' + s.id + '">Edit</button></div>';
+      const isPast = s.end < t;
+      const d = daysBetween(t, s.start);
+      const when = isPast ? 'ended' : live ? 'on now' : 'in ' + d + (d === 1 ? ' day' : ' days');
+      const tag = isPast ? 'Ended' : live ? 'On now' : s === next ? 'Next up' : 'Upcoming';
+      return '<div class="sale-row' + (s === next ? ' next' : '') + (isPast ? ' past' : '') + '" role="button" tabindex="0" data-action="edit-sale" data-id="' + s.id + '" aria-label="Edit ' + esc(s.name) + '">' +
+        '<span class="date-block"><span>' + MONTHS[d0.getMonth()] + '</span><b>' + d0.getDate() + '</b></span>' +
+        '<div class="grow"><p class="t">' + esc(s.name) + '</p><p class="s">' + esc(s.stores ? s.stores + ' \u00B7 ' : '') + fmtDate(s.start) + (s.end !== s.start ? ' \u2013 ' + fmtDate(s.end) : '') + (watched.length ? ' \u00B7 watching ' + watched.length : '') + '</p></div>' +
+        (watched.length ? '<span class="thumbs">' + watched.slice(0, 4).map(i => '<span class="' + tileClass(i).trim() + '">' + photo(i, 24) + '</span>').join('') + '</span>' : '') +
+        '<span class="when">' + when + '</span><span class="tag' + (live ? ' live' : '') + '">' + tag + '</span></div>';
     };
-    return '<div class="page-head"><div><p class="eyebrow">Plan your buys</p><h1>Sale <i>calendar</i></h1>' +
-      '<p class="sub">Link a find to a sale and it\u2019ll remind you when it\u2019s close. The dates here are estimates of the usual sale seasons, so edit them once the real dates are announced.</p></div>' +
-      '<button class="btn btn-red" data-action="add-sale">' + ICON.plus + 'Add a sale</button></div>' +
-      '<div class="list">' + (up.length ? up.map(row).join('') : '<div class="panel panel-white"><p class="meta">No upcoming sales. Add one!</p></div>') + '</div>' +
-      (past.length ? '<h2 class="section-title" style="margin-top:12px">Already over</h2><div class="list">' + past.map(row).join('') + '</div>' : '');
+    // Month calendar
+    const now = new Date();
+    const ym = U.calMonth || (now.getFullYear() + '-' + pad(now.getMonth() + 1));
+    const [Y, M] = ym.split('-').map(Number);
+    const first = new Date(Y, M - 1, 1);
+    const lead = (first.getDay() + 6) % 7;
+    const daysIn = new Date(Y, M, 0).getDate();
+    let cells = ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(x => '<span class="dow">' + x + '</span>').join('');
+    for (let i = 0; i < lead; i++) cells += '<span></span>';
+    for (let day = 1; day <= daysIn; day++) {
+      const k = Y + '-' + pad(M) + '-' + pad(day);
+      const onSale = S.sales.filter(s => s.start <= k && s.end >= k);
+      cells += '<span class="day' + (k === t ? ' today' : onSale.length ? ' sale' : '') + '"' + (onSale.length ? ' title="' + esc(onSale.map(s => s.name).join(', ')) + '"' : '') + '>' + day + '</span>';
+    }
+    return '<div class="page-head"><div><h1>Sale calendar</h1><p class="sub">The big sales in India this year. Dates are estimates, so tap a sale to fix it when a store announces the real dates.</p></div>' +
+      '<button class="btn btn-line" data-action="add-sale">' + ICON.plus + 'Add a sale</button></div>' +
+      '<div class="sales-layout"><div class="sale-list">' + upcoming.map(row).join('') +
+      (past.length ? '<p class="section-title">Already over</p>' + past.map(row).join('') : '') +
+      (!all.length ? '<div class="empty"><h3>No sales yet</h3><p>Add the sales you care about.</p></div>' : '') + '</div>' +
+      '<aside class="panel"><div class="cal-head"><h2>' + MONTHS_LONG[M - 1] + ' ' + Y + '</h2><div class="d-nav"><button class="icon-btn sm" data-action="cal" data-d="-1" aria-label="Previous month">' + ICON.left + '</button><button class="icon-btn sm" data-action="cal" data-d="1" aria-label="Next month">' + ICON.right + '</button></div></div>' +
+      '<div class="cal">' + cells + '</div>' +
+      '<div class="legend"><span><i style="background:var(--active)"></i>Today</span><span><i style="background:var(--soft);border:1px solid var(--line)"></i>Sale days</span></div>' +
+      '<p class="tip">Tip: pick a sale for a find in Edit and it shows up here with its photo, so you know what to check when the sale starts.</p></aside></div>';
   }
 
+  // ---------- Bought ----------
   function viewBought() {
-    const bought = S.items.filter(i => i.status === 'bought').sort((a, b) => (b.boughtAt || '').localeCompare(a.boughtAt || ''));
-    const dropped = S.items.filter(i => i.status === 'dropped');
-    const spent = bought.reduce((a, i) => a + (i.paid || i.price), 0);
-    const savedBy = bought.reduce((a, i) => { const first = i.history && i.history.length ? i.history[0].price : i.price; return a + Math.max(0, first - (i.paid || i.price)); }, 0);
-    const row = it => {
-      const st = stateOf(it);
-      const first = it.history && it.history.length ? it.history[0].price : it.price;
-      const off = Math.max(0, first - (it.paid || it.price));
-      return '<div class="row-card s-' + st + '"><div class="mini-tile">' + photo(it, 44) + '</div><div class="grow"><p class="t">' + esc(it.name) + '</p><p class="s">' +
-        (st === 'bought' ? 'Bought ' + (it.boughtAt ? fmtDate(it.boughtAt) : '') + ' for ' + money(it.paid || it.price) + (off ? ' \u00B7 ' + money(off) + ' less than when you found it' : '') : 'Let go \u00B7 ' + money(it.price)) + '</p></div>' +
-        '<button class="btn btn-soft" data-action="restore" data-id="' + it.id + '">Back to list</button><button class="btn btn-danger" data-action="delete" data-id="' + it.id + '">Delete</button></div>';
-    };
-    return '<div class="page-head"><div><p class="eyebrow">Treated yourself</p><h1>Bought <i>&amp; loved</i></h1><p class="sub">Everything you finally got, and the things you decided you didn\u2019t need after all.</p></div></div>' +
-      '<div class="stats"><div class="stat"><p>Things bought</p><b>' + bought.length + '</b></div><div class="stat"><p>Spent</p><b>' + money(spent) + '</b></div><div class="stat"><p>Saved by waiting</p><b style="color:var(--green)">' + money(savedBy) + '</b></div><div class="stat"><p>Let go</p><b>' + dropped.length + '</b></div></div>' +
-      '<div class="list">' + (bought.length ? bought.map(row).join('') : '<div class="panel panel-white"><p class="meta" style="margin:0">Nothing bought yet. When a find is ready, open it and press \u201CI bought it\u201D.</p></div>') + '</div>' +
-      (dropped.length ? '<h2 class="section-title" style="margin-top:12px">Let go</h2><div class="list">' + dropped.map(row).join('') + '</div>' : '');
+    const bought = S.items.filter(i => i.status === 'bought').sort((a, b) => String(b.boughtAt).localeCompare(String(a.boughtAt)));
+    const gone = S.items.filter(i => i.status === 'dropped');
+    const firstPrice = i => (i.history && i.history.length ? Math.max.apply(null, i.history.map(h => h.price)) : i.price);
+    const savedBy = bought.reduce((s, i) => s + Math.max(0, firstPrice(i) - (i.paid || i.price)), 0);
+    const spent = bought.reduce((s, i) => s + (i.paid || i.price || 0), 0);
+    const head = '<div class="page-head"><div><h1>Bought</h1><p class="sub">Everything you treated yourself to, and the things you decided you didn\u2019t need.</p></div></div>';
+    if (!bought.length && !gone.length) return head + '<div class="empty"><h3>Nothing bought yet</h3><p>When you buy a find, it moves here, and you\u2019ll see how much waiting saved you.</p></div>';
+    const bcard = it => '<div class="card s-bought" role="button" tabindex="0" data-action="open" data-id="' + it.id + '" aria-label="' + esc(it.name) + '">' +
+      '<div class="tile' + tileClass(it) + '">' + photo(it, 96) + '<span class="badge">\u2713 Bought ' + fmtDate(it.boughtAt || todayStr()) + '</span></div>' +
+      '<div class="card-body"><div class="card-title"><span class="name">' + esc(it.name) + '</span><span class="price">' + money(it.paid || it.price) + '</span></div>' +
+      '<div class="store">' + storeFav(it) + '<span>' + esc(storeName(it) || CATEGORIES[it.category]) + '</span></div>' +
+      (firstPrice(it) > (it.paid || it.price) ? '<div class="status-line"><i class="st-dot" style="background:var(--ready)"></i><span>Saved ' + money(firstPrice(it) - (it.paid || it.price)) + ' by waiting</span></div>' : '') + '</div></div>';
+    return head +
+      '<section class="summary"><div><p class="label" style="font-size:13px;color:var(--muted)">Saved by waiting</p><p class="big-money">' + money(savedBy) + '</p></div>' +
+      '<div class="glance-stats"><div class="stat"><p>Spent</p><b>' + money(spent) + '</b></div><div class="stat"><p>Bought</p><b>' + bought.length + '</b></div><div class="stat"><p>Let go</p><b>' + gone.length + '</b></div></div></section>' +
+      (bought.length ? '<div class="grid">' + bought.map(bcard).join('') + '</div>' : '') +
+      (gone.length ? '<p class="section-title">Let go</p><div class="panel" style="padding:8px 12px">' + gone.map(it =>
+        '<div class="letgo-row"><span class="thumb' + tileClass(it) + '">' + photo(it, 32) + '</span><div class="grow"><p class="t">' + esc(it.name) + '</p><p class="s">' + esc(storeName(it) || CATEGORIES[it.category]) + '</p></div>' +
+        '<span class="was">' + money(it.price) + '</span><button class="btn btn-line" data-action="restore" data-id="' + it.id + '">Bring back</button><button class="icon-btn sm" data-action="delete" data-id="' + it.id + '" aria-label="Delete ' + esc(it.name) + ' for good">' + ICON.close + '</button></div>').join('') + '</div>' : '');
   }
 
+  // ---------- Settings ----------
+  const SHORTCUTS = [['N', 'Add a find'], ['/', 'Search your finds'], ['J K', 'Next or previous find'], ['Esc', 'Close the find or a window'], ['V', 'List or grid'], ['1 \u2013 5', 'Everything, Waiting, Saving, Deciding, Ready'],
+    ['F', 'My finds'], ['C', 'Sale calendar'], ['G', 'Gallery'], ['B', 'Bought'], ['S', 'Settings'], ['T', 'Top bar or side bar'], ['D', 'Light or dark'], ['?', 'Show these shortcuts']];
+  const keysHtml = () => '<ul class="keys">' + SHORTCUTS.map(([k, l]) => '<li><span>' + l + '</span><span>' + k.split(' ').map(x => x === '\u2013' ? x : kbd(x)).join(' ') + '</span></li>').join('') + '</ul>';
+  function viewSettings() {
+    const st = S.settings;
+    const pref = Theme.pref();
+    const seg = (action, attr, v, l, on) => '<button data-action="' + action + '" data-' + attr + '="' + v + '" aria-pressed="' + on + '">' + l + '</button>';
+    const navChoice = (v, l, mini) => '<button class="nav-choice" data-action="set-nav" data-v="' + v + '" aria-pressed="' + ((st.nav || 'top') === v) + '"><b>' + l + ((st.nav || 'top') === v ? '<span class="pill" style="padding:3px 9px;font-size:11px">On</span>' : '') + '</b>' + mini + '</button>';
+    return '<div class="page-head"><div><h1>Settings</h1><p class="sub">Make Want List work the way you like.</p></div></div>' +
+      '<div class="settings-layout"><div class="settings-col">' +
+      '<section class="panel"><h2>Navigation</h2><p class="s">Where the menu sits. Press ' + kbd('T') + ' to switch any time.</p><div class="nav-choices">' +
+      navChoice('top', 'Top bar', '<span class="mini mini-top"><span class="bar1"></span><span class="body1"></span></span>') +
+      navChoice('side', 'Side bar', '<span class="mini"><span class="side1"></span><span class="body1"></span></span>') + '</div></section>' +
+      '<section class="panel">' +
+      '<div class="setting"><div><p><b>Look</b></p><p class="s">Light, dark, or the same as your device.</p></div><div class="seg" role="group" aria-label="Theme">' + seg('theme', 'theme', 'light', 'Light', pref === 'light') + seg('theme', 'theme', 'dark', 'Dark', pref === 'dark') + seg('theme', 'theme', 'system', 'Auto', pref === 'system') + '</div></div>' +
+      '<div class="setting"><div><p><b>Show finds as</b></p><p class="s">A list with the find open beside it, or a grid of photos.</p></div><div class="seg" role="group" aria-label="Show finds as">' + seg('set-view', 'v', 'list', 'List', !isGrid()) + seg('set-view', 'v', 'grid', 'Grid', isGrid()) + '</div></div>' +
+      '<div class="setting"><div><p><b>Sleep on it</b></p><p class="s">New finds wait before they can be ready to buy.</p></div><input type="checkbox" class="switch" id="set-cool" ' + (st.coolOff ? 'checked' : '') + ' aria-label="Sleep on it"></div>' +
+      '<div class="setting"><div><p><b>Days to wait</b></p><p class="s">How long new finds rest.</p></div><input class="days" type="number" id="set-days" min="1" max="60" value="' + st.coolDays + '" aria-label="Days to wait"' + (st.coolOff ? '' : ' disabled') + '></div></section>' +
+      '<section class="panel"><h2>Backup</h2><p class="s">Your list lives in this browser only. Download a backup now and then, and load it on another device to move your list.</p>' +
+      '<div class="btn-row"><button class="btn btn-line" data-action="export">Download backup</button><label class="btn btn-line" style="cursor:pointer">Load a backup<input type="file" id="import" accept="application/json,.json" class="sr-only"></label>' +
+      '<button class="btn btn-danger" data-action="reset">Clear everything</button></div></section></div>' +
+      '<section class="panel"><h2>Keyboard shortcuts</h2>' + keysHtml() + '</section></div>';
+  }
+
+  // ---------- Gallery view ----------
+  const galleryItems = () => activeItems().filter(it => U.tab === 'all' || tabOf(stateOf(it)) === U.tab);
+  function viewGallery() {
+    if (!activeItems().length) return '<div class="empty"><h3>Your gallery is empty</h3><p>Add a few finds first, then wander through them here.</p><div class="btn-row">' + addBtn() + '</div></div>';
+    const n = galleryItems().length;
+    return '<div class="gallery-wrap"><div class="g-stage" id="g-stage" role="region" aria-label="Gallery of your finds. Drag, scroll or use the arrow keys to move around."></div>' +
+      '<div class="g-bar"><p class="t">All your finds <span>' + n + '</span></p><div class="filters" role="group" aria-label="Show">' + filterChips('gtab') + '</div></div>' +
+      (n ? '' : '<div class="empty" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)"><h3>Nothing in this group</h3><button class="btn btn-line" data-action="gtab" data-tab="all">Show everything</button></div>') +
+      '<p class="g-hint">Drag, scroll or use the arrow keys \u00B7 click a find to open it \u00B7 Esc to go back</p></div>';
+  }
+
+  // ---------- Render ----------
+  const VIEWS = { finds: viewFinds, sales: viewSales, gallery: viewGallery, bought: viewBought, settings: viewSettings };
   function render() {
-    const body = { finds: viewFinds, sales: viewSales, bought: viewBought }[U.view]();
-    app.innerHTML = '<div class="wrap">' + header() + body + '</div>';
-    updateCount();
+    Gallery.unmount();
+    if (!VIEWS[U.view]) U.view = 'finds';
+    const body = '<main class="main view-' + U.view + '" id="main">' + VIEWS[U.view]() + '</main>';
+    const app = document.getElementById('app');
+    app.innerHTML = S.settings.nav === 'side'
+      ? '<div class="shell">' + sidebar() + '<div class="wrap">' + body + '</div></div>'
+      : '<div class="wrap">' + header() + body + '</div>';
+    Theme.apply();
+    if (U.view === 'gallery') { const st = document.getElementById('g-stage'); if (st && galleryItems().length) Gallery.mount(st); }
   }
-  function refreshViews() {
-    const q = document.getElementById('q');
-    const typing = q && document.activeElement === q;
-    if (typing) { const g = document.getElementById('grid'); if (g) g.innerHTML = gridHtml(); updateCount(); }
-    else render();
-    if (Gallery.isOpen()) Gallery.refresh();
-  }
+  const refreshViews = () => { const y = window.scrollY; const q = document.activeElement && document.activeElement.id === 'q'; render(); window.scrollTo(0, y); if (q) { const el = document.getElementById('q'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } } };
 
   // ---------- Theme ----------
   const Theme = (function () {
@@ -429,8 +573,12 @@
       const t = resolved();
       document.documentElement.setAttribute('data-theme', t);
       const meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute('content', t === 'dark' ? '#15110E' : '#F7F2EB');
-      document.querySelectorAll('[data-action="toggle-theme"]').forEach(b => { b.innerHTML = t === 'dark' ? ICON.sun : ICON.moon; b.setAttribute('aria-label', t === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'); });
+      if (meta) meta.setAttribute('content', t === 'dark' ? '#15141C' : '#F7F7FA');
+      document.querySelectorAll('[data-action="toggle-theme"]').forEach(b => {
+        const icon = t === 'dark' ? ICON.sun : ICON.moon;
+        b.innerHTML = b.classList.contains('side-link') ? icon + (t === 'dark' ? 'Light theme' : 'Dark theme') : icon;
+        b.setAttribute('aria-label', t === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
+      });
     }
     function set(p) { store.set(KEYT, p); apply(); }
     function toggle() { set(resolved() === 'dark' ? 'light' : 'dark'); }
@@ -541,18 +689,33 @@
 
   // ---------- Modals ----------
   const modal = document.getElementById('modal');
-  function openModal(title, html) {
-    modal.innerHTML = '<div class="m-head"><h2 id="modal-title">' + title + '</h2><button class="icon-btn" data-action="close" aria-label="Close">' + ICON.x + '</button></div><div class="m-body">' + html + '</div>';
+  function openModal(title, html, wide) {
+    modal.className = wide ? 'wide' : '';
+    modal.innerHTML = '<div class="m-head"><h2 id="modal-title">' + title + '</h2><div class="m-head-r esc">' + kbd('Esc') + '<span>to close</span><button class="icon-btn sm" data-action="close" aria-label="Close">' + ICON.close + '</button></div></div><div class="m-body">' + html + '</div>';
     closeMenu(false);
     enhanceSelects(modal);
     if (!modal.open) modal.showModal();
     const first = modal.querySelector('[autofocus], input:not([type=hidden]):not([type=radio]):not([type=checkbox]):not([type=file]), .select-btn, textarea');
     if (first) first.focus();
   }
+  function openDetailModal(it) {
+    modal.className = 'wide';
+    modal.innerHTML = '<div class="m-body flush">' + detailHtml(it, true) + '</div>';
+    closeMenu(false);
+    if (!modal.open) modal.showModal();
+    const b = modal.querySelector('[data-action="close"]');
+    if (b) b.focus();
+  }
   const closeModal = () => { closeMenu(false); if (modal.open) modal.close(); };
   modal.addEventListener('cancel', e => { if (openMenu) { e.preventDefault(); closeMenu(true); } });
   modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
-  modal.addEventListener('close', () => { if (Gallery.isOpen()) Gallery.refresh(); });
+  modal.addEventListener('close', () => { if (Gallery.mounted()) Gallery.refresh(); });
+
+  // Show the latest version of a find wherever it is open.
+  function showDetail(it) {
+    if (modal.open && modal.querySelector('.detail')) openDetailModal(it);
+    else refreshViews();
+  }
 
   function saleOptions(selected) {
     return '<option value="">No particular sale</option>' + upcomingSales().map(s => '<option value="' + s.id + '"' + (s.id === selected ? ' selected' : '') + '>' + esc(s.name) + ' (' + fmtDate(s.start) + ')</option>').join('');
@@ -562,30 +725,31 @@
     const e = it || { mode: 'undecided', priority: 'nice', category: 'other' };
     const rupee = (id, name, val, extra) => '<div class="prefix"><span>\u20B9</span><input id="' + id + '" name="' + name + '" type="number" min="0" inputmode="numeric" placeholder="0" value="' + (val || '') + '"' + (extra || '') + '></div>';
     const opt = (v, l, cur) => '<option value="' + v + '"' + (cur === v ? ' selected' : '') + '>' + l + '</option>';
-    const plan = (v, t, d) => '<label><input type="radio" name="mode" value="' + v + '"' + (e.mode === v ? ' checked' : '') + '><b>' + t + '</b><small>' + d + '</small></label>';
+    const chip = (v, l, col) => '<label><input type="radio" name="mode" value="' + v + '"' + (e.mode === v ? ' checked' : '') + '><i class="dot" style="background:var(--' + col + ')"></i>' + l + '</label>';
+    const hint = !it && S.settings.coolOff ? '<span class="hint-text">New finds sleep for ' + S.settings.coolDays + ' days first</span>' : '';
     openModal(it ? 'Edit find' : 'Add a find',
       '<form class="m-form" data-form="item" data-id="' + (it ? it.id : '') + '" novalidate>' +
-      '<div class="field"><label for="f-url">Product link</label><input id="f-url" name="url" type="text" required inputmode="url" autocomplete="off" placeholder="https://www.myntra.com/\u2026" value="' + esc(e.url) + '"' + (it ? '' : ' autofocus') + '>' +
+      '<div class="field"><label for="f-url">Product link</label><div class="link-row"><input id="f-url" name="url" type="text" required inputmode="url" autocomplete="off" placeholder="https://www.myntra.com/\u2026" value="' + esc(e.url) + '"' + (it ? '' : ' autofocus') + '>' +
+      '<button type="button" class="btn btn-line" data-action="paste-link">Paste</button></div>' +
       '<p class="fetch-status" id="fetch-status" aria-live="polite">' + (it ? '' : 'Paste a link and I\u2019ll fill in the photo, name and price.') + '</p></div>' +
-      '<div class="link-preview" id="link-preview"' + (e.image ? '' : ' hidden') + '>' + (e.image ? '<img src="' + esc(e.image) + '" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.hidden=true">' : '') + '</div>' +
+      '<div class="found" id="link-preview" hidden></div>' +
       '<input type="hidden" name="image" id="f-image" value="' + esc(e.image) + '">' +
-      '<div class="fields-2"><div class="field"><label for="f-name">Name</label><input id="f-name" name="name" type="text" required maxlength="90" placeholder="Emerald jhumka earrings" value="' + esc(e.name) + '"></div>' +
+      '<div class="fields-2 fields-name"><div class="field"><label for="f-name">Name</label><input id="f-name" name="name" type="text" required maxlength="90" placeholder="Emerald jhumka earrings" value="' + esc(e.name) + '"></div>' +
       '<div class="field"><label for="f-price">Price now</label>' + rupee('f-price', 'price', e.price, ' required') + '</div></div>' +
-      '<div class="field"><span class="lbl">What\u2019s the plan?</span><div class="choice" role="radiogroup">' +
-      plan('undecided', 'Not sure yet', 'Keep it while you decide.') +
-      plan('sale', 'Wait for a sale', 'Ready when it drops to your price.') +
-      plan('save', 'Save up for it', 'Ready when you\u2019ve saved enough.') + '</div></div>' +
-      '<details class="more"' + (it ? ' open' : '') + '><summary><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>More details <span class="hint">optional</span></summary><div class="more-body">' +
-      '<div class="fields-2"><div class="field"><label for="f-target">Your price</label>' + rupee('f-target', 'target', e.target) + '</div>' +
-      '<div class="field"><label for="f-saved">Saved so far</label>' + rupee('f-saved', 'saved', e.saved) + '</div></div>' +
+      '<div class="fields-2"><div class="field"><label for="f-target">Your price <span class="hint">(optional)</span></label>' + rupee('f-target', 'target', e.target) + '</div>' +
+      '<div class="field"><label for="f-cat">Category <span class="hint">(optional)</span></label><select id="f-cat" name="category">' + Object.keys(CATEGORIES).map(k => opt(k, CATEGORIES[k], e.category)).join('') + '</select></div></div>' +
+      '<div class="field"><span class="lbl">Status</span><div class="status-chips" role="radiogroup" aria-label="Status">' +
+      chip('undecided', 'Still deciding', 'und') + chip('sale', 'Wait for a sale', 'wait') + chip('save', 'Save up for it', 'save') + '</div></div>' +
+      '<div class="field"><label for="f-notes">Note <span class="hint">(optional)</span></label><textarea id="f-notes" name="notes" maxlength="400" placeholder="Size, colour, why you love it">' + esc(e.notes) + '</textarea></div>' +
+      '<details class="more"><summary>' + ICON.chev + 'More details <span class="hint">store, savings, priority, sale, photo</span></summary><div class="more-body">' +
       '<div class="fields-2"><div class="field"><label for="f-store">Store</label><input id="f-store" name="store" type="text" maxlength="40" placeholder="From the link" value="' + esc(e.store) + '"></div>' +
-      '<div class="field"><label for="f-cat">Category</label><select id="f-cat" name="category">' + Object.keys(CATEGORIES).map(k => opt(k, CATEGORIES[k], e.category)).join('') + '</select></div></div>' +
+      '<div class="field"><label for="f-saved">Saved so far</label>' + rupee('f-saved', 'saved', e.saved) + '</div></div>' +
       '<div class="fields-2"><div class="field"><label for="f-pri">Priority</label><select id="f-pri" name="priority">' + opt('must', 'Must have', e.priority) + opt('nice', 'Nice to have', e.priority) + opt('someday', 'Someday', e.priority) + '</select></div>' +
       '<div class="field"><label for="f-sale">Watch during a sale</label><select id="f-sale" name="saleId">' + saleOptions(e.saleId) + '</select></div></div>' +
       '<div class="field"><label for="f-img">Photo link</label><input id="f-img" type="text" inputmode="url" placeholder="Right-click the product photo \u2192 Copy image address" value="' + esc(e.image) + '"></div>' +
-      '<div class="field"><label for="f-notes">Notes</label><textarea id="f-notes" name="notes" maxlength="400" placeholder="Size, colour, why you love it">' + esc(e.notes) + '</textarea></div>' +
       '</div></details>' +
-      '<div class="m-actions"><button type="button" class="btn btn-ghost" data-action="close">Cancel</button><button class="btn btn-red btn-lg" type="submit">' + (it ? 'Save changes' : 'Add to my list') + '</button></div></form>');
+      '<div class="m-actions">' + hint + '<button type="button" class="btn btn-ghost" data-action="close">Cancel</button><button class="btn btn-accent btn-lg" type="submit">' + (it ? 'Save changes' : 'Add to my list') + '</button></div></form>', true);
+    if (e.image) setPreviewImage(e.image);
     wireLinkField(!it);
   }
 
@@ -593,13 +757,16 @@
     const box = document.getElementById('link-preview');
     const hidden = document.getElementById('f-image');
     const manual = document.getElementById('f-img');
+    const url = document.getElementById('f-url');
     if (!box || !hidden) return;
     hidden.value = src || '';
     if (manual && document.activeElement !== manual) manual.value = src || '';
-    if (src) { box.hidden = false; box.innerHTML = '<img src="' + esc(src) + '" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.hidden=true">'; }
-    else { box.hidden = true; box.innerHTML = ''; }
+    if (src) {
+      const shop = storeFromUrl(url ? url.value : '') || 'the store';
+      box.hidden = false;
+      box.innerHTML = '<img src="' + esc(src) + '" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.hidden=true"><div><p class="t">Found on ' + esc(shop) + '</p><p class="s">Photo, name and price filled in for you. Check they look right.</p></div>';
+    } else { box.hidden = true; box.innerHTML = ''; }
   }
-
   function wireLinkField(isNew) {
     const url = document.getElementById('f-url');
     const status = document.getElementById('fetch-status');
@@ -640,39 +807,6 @@
     if (manual) manual.addEventListener('input', () => setPreviewImage(safeUrl(manual.value) ? manual.value.trim() : ''));
   }
 
-  function detail(it) {
-    const st = stateOf(it);
-    const pr = progress(it, st);
-    const url = safeUrl(it.url);
-    const sale = saleById(it.saleId);
-    const hist = (it.history || []).slice().reverse().slice(0, 5);
-    const act = st !== 'bought' && st !== 'dropped';
-    const shop = storeName(it);
-    openModal(esc(it.name),
-      (it.image ? '<div class="detail-photo s-' + st + '">' + photo(it, 80) + '</div>' : '') +
-      '<div class="s-' + st + '" style="display:flex;gap:12px;align-items:center">' + (it.image ? '' : '<div class="mini-tile">' + doodle(it.category, 44) + '</div>') + '<div>' +
-      '<p class="meta" style="margin:0">' + favImg(it, 16) + '<span>' + esc(shop) + (shop ? ' \u00B7 ' : '') + esc(CATEGORIES[it.category] || '') + ' \u00B7 ' + { must: 'Must have', nice: 'Nice to have', someday: 'Someday' }[it.priority || 'nice'] + '</span></p>' +
-      '<p style="margin:2px 0 0;font-family:var(--mono);font-size:12px;color:var(--chip);text-transform:uppercase;letter-spacing:.06em">' + esc(chipText(it, st)) + '</p></div></div>' +
-      '<div class="detail-stats"><div><p>Price now</p><b>' + money(it.price) + '</b></div><div><p>' + (it.mode === 'save' ? 'Goal' : 'Your price') + '</p><b>' + (it.mode === 'save' ? money(it.price) : (it.target ? money(it.target) : '\u2014')) + '</b></div><div><p>Saved</p><b>' + money(it.saved || 0) + '</b></div></div>' +
-      (st === 'undecided' ? '<div class="decide"><p class="serif-note" style="margin:0">Do you still want it?</p><div class="decide-row">' +
-        '<button class="btn btn-soft" data-action="decide" data-mode="sale" data-id="' + it.id + '">Yes, wait for a sale</button>' +
-        '<button class="btn btn-soft" data-action="decide" data-mode="save" data-id="' + it.id + '">Yes, save up for it</button>' +
-        '<button class="btn btn-ghost" data-action="letgo" data-id="' + it.id + '">No, let it go</button></div></div>'
-        : '<div class="s-' + st + '"><div class="bar" style="margin:0"><i style="width:' + pr.p + '%"></i></div><p class="bar-label">' + esc(pr.label) + '</p></div>') +
-      (st === 'resting' ? '<p class="resting-note">It\u2019s ready, but it\u2019s still resting. Give it ' + restDaysLeft(it) + ' more ' + (restDaysLeft(it) === 1 ? 'day' : 'days') + ' and see if you still love it.</p>' : '') +
-      (sale ? '<p class="meta" style="margin:0">Watching during <b style="color:var(--ink)">' + esc(sale.name) + '</b> (' + fmtDate(sale.start) + ')</p>' : '') +
-      (it.notes ? '<p class="notes">' + esc(it.notes) + '</p>' : '') +
-      (hist.length > 1 ? '<div><p class="eyebrow" style="margin-bottom:6px">Price history</p><ul class="history">' + hist.map(h => '<li><span>' + fmtDate(h.date) + '</span><span>' + money(h.price) + '</span></li>').join('') + '</ul></div>' : '') +
-      (url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" style="font-weight:600;display:inline-flex;align-items:center;gap:8px">' + favImg(it, 16) + 'Open in ' + esc(shop || 'store') + ' \u2197</a>' : '') +
-      '<div class="m-actions">' +
-      (act ? '<button class="btn btn-ghost left" data-action="edit" data-id="' + it.id + '">Edit</button>' +
-        '<button class="btn btn-soft" data-action="price" data-id="' + it.id + '">Update price</button>' +
-        (it.mode === 'save' ? '<button class="btn btn-soft" data-action="money" data-id="' + it.id + '">+ Add money</button>' : '') +
-        '<button class="btn btn-red" data-action="buy" data-id="' + it.id + '">I bought it</button>' : '<button class="btn btn-soft" data-action="restore" data-id="' + it.id + '">Back to list</button>') +
-      '</div>' +
-      (act ? '<div class="m-actions" style="margin-top:0">' + (url ? '<button class="btn btn-ghost" data-action="refetch" data-id="' + it.id + '">Refresh photo</button>' : '') + (st === 'undecided' ? '' : '<button class="btn btn-ghost" data-action="letgo" data-id="' + it.id + '">I don\u2019t want it anymore</button>') + '<button class="btn btn-danger" data-action="delete" data-id="' + it.id + '">Delete</button></div>' : ''));
-  }
-
   function decideForm(it, mode) {
     if (mode === 'save') {
       it.mode = 'save'; save(); closeModal(); refreshViews(); toast('Saving up for it. Add money as you go.');
@@ -682,28 +816,28 @@
       '<form data-form="decide" data-id="' + it.id + '" class="m-form"><p class="meta" style="margin:0">What would you happily pay for <b style="color:var(--ink)">' + esc(it.name) + '</b>? It\u2019s ' + money(it.price) + ' now.</p>' +
       '<div class="field"><label for="d-target">Your price</label><div class="prefix"><span>\u20B9</span><input id="d-target" name="target" type="number" min="1" required inputmode="numeric" value="' + Math.round(it.price * 0.8) + '"></div></div>' +
       '<div class="field"><label for="d-sale">Watch during a sale <span class="hint">(optional)</span></label><select id="d-sale" name="saleId">' + saleOptions(it.saleId) + '</select></div>' +
-      '<div class="m-actions"><button type="button" class="btn btn-ghost" data-action="close">Cancel</button><button class="btn btn-red btn-lg" type="submit">Wait for a sale</button></div></form>');
+      '<div class="m-actions"><button type="button" class="btn btn-ghost" data-action="close">Cancel</button><button class="btn btn-accent btn-lg" type="submit">Wait for a sale</button></div></form>');
   }
 
   function priceForm(it) {
     openModal('Update price',
       '<form data-form="price" data-id="' + it.id + '" class="m-form"><p class="meta" style="margin:0">Checked the store? Enter what <b style="color:var(--ink)">' + esc(it.name) + '</b> costs today. It was ' + money(it.price) + '.</p>' +
       '<div class="field"><label for="p-new">New price</label><div class="prefix"><span>\u20B9</span><input id="p-new" name="price" type="number" min="1" required inputmode="numeric" value="' + it.price + '"></div></div>' +
-      '<div class="m-actions"><button type="button" class="btn btn-ghost" data-action="close">Cancel</button><button class="btn btn-red btn-lg" type="submit">Save price</button></div></form>');
+      '<div class="m-actions"><button type="button" class="btn btn-ghost" data-action="close">Cancel</button><button class="btn btn-accent btn-lg" type="submit">Save price</button></div></form>');
   }
 
   function moneyForm(it) {
     openModal('Add money',
       '<form data-form="money" data-id="' + it.id + '" class="m-form"><p class="meta" style="margin:0">Saving for <b style="color:var(--ink)">' + esc(it.name) + '</b>: ' + money(it.saved || 0) + ' of ' + money(it.price) + ' so far.</p>' +
       '<div class="field"><label for="m-amt">Amount</label><div class="prefix"><span>\u20B9</span><input id="m-amt" name="amount" type="number" min="1" required inputmode="numeric" placeholder="500"></div></div>' +
-      '<div class="m-actions"><button type="button" class="btn btn-ghost" data-action="close">Cancel</button><button class="btn btn-red btn-lg" type="submit">Add to my savings</button></div></form>');
+      '<div class="m-actions"><button type="button" class="btn btn-ghost" data-action="close">Cancel</button><button class="btn btn-accent btn-lg" type="submit">Add to my savings</button></div></form>');
   }
 
   function buyForm(it) {
     openModal('You bought it!',
       '<form data-form="buy" data-id="' + it.id + '" class="m-form"><p class="meta" style="margin:0">Enjoy your <b style="color:var(--ink)">' + esc(it.name) + '</b>. How much did you pay?</p>' +
       '<div class="field"><label for="b-paid">Price paid</label><div class="prefix"><span>\u20B9</span><input id="b-paid" name="paid" type="number" min="0" required inputmode="numeric" value="' + it.price + '"></div></div>' +
-      '<div class="m-actions"><button type="button" class="btn btn-ghost" data-action="close">Cancel</button><button class="btn btn-red btn-lg" type="submit">Mark as bought</button></div></form>');
+      '<div class="m-actions"><button type="button" class="btn btn-ghost" data-action="close">Cancel</button><button class="btn btn-accent btn-lg" type="submit">Mark as bought</button></div></form>');
   }
 
   function saleForm(s) {
@@ -715,44 +849,29 @@
       '<div class="field"><label for="s-end">Ends</label><input id="s-end" name="end" type="date" required value="' + esc(e.end) + '"></div></div>' +
       '<div class="field"><label for="s-stores">Stores <span class="hint">(optional)</span></label><input id="s-stores" name="stores" type="text" maxlength="60" value="' + esc(e.stores) + '"></div>' +
       '<div class="m-actions">' + (s ? '<button type="button" class="btn btn-danger left" data-action="delete-sale" data-id="' + s.id + '">Delete sale</button>' : '') +
-      '<button type="button" class="btn btn-ghost" data-action="close">Cancel</button><button class="btn btn-red btn-lg" type="submit">' + (s ? 'Save' : 'Add sale') + '</button></div></form>');
+      '<button type="button" class="btn btn-ghost" data-action="close">Cancel</button><button class="btn btn-accent btn-lg" type="submit">' + (s ? 'Save' : 'Add sale') + '</button></div></form>');
   }
 
-  function settingsModal() {
-    const st = S.settings;
-    const pref = Theme.pref();
-    const seg = (v, l) => '<button type="button" data-action="theme" data-theme="' + v + '" aria-pressed="' + (pref === v) + '">' + l + '</button>';
-    openModal('Settings',
-      '<div>' +
-      '<div class="setting"><div><p><b>Look</b></p><p class="s">Light, dark, or the same as your device.</p></div><div class="seg" role="group" aria-label="Theme">' + seg('light', 'Light') + seg('dark', 'Dark') + seg('system', 'Auto') + '</div></div>' +
-      '<div class="setting"><div><p><b>Sleep on it</b></p><p class="s">New finds wait before they can be ready to buy.</p></div><input type="checkbox" class="switch" id="set-cool" ' + (st.coolOff ? 'checked' : '') + ' aria-label="Sleep on it"></div>' +
-      '<div class="setting"><div><p><b>Days to wait</b></p><p class="s">How long new finds rest.</p></div><div class="field"><input type="number" id="set-days" min="1" max="60" value="' + st.coolDays + '" aria-label="Days to wait"></div></div>' +
-      '<div class="setting" style="display:block"><p><b>Backup</b></p><p class="s" style="margin:2px 0 14px">Your list lives in this browser only. Download a backup now and then, and load it on another device to move your list.</p>' +
-      '<div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-soft" data-action="export">Download backup</button><label class="btn btn-soft" style="cursor:pointer">Load a backup<input type="file" id="import" accept="application/json,.json" class="sr-only"></label>' +
-      '<button class="btn btn-danger" data-action="reset">Clear everything</button></div></div></div>');
-  }
 
-  function shortcutsModal() {
-    const rows = [['N', 'Add a find'], ['/', 'Search your finds'], ['G', 'Open the gallery'], ['F', 'My finds'], ['C', 'Sale calendar'], ['B', 'Bought'], ['1 \u2013 5', 'Switch tabs: Everything, Waiting, Saving, Deciding, Ready'], ['D', 'Light or dark theme'], ['S', 'Settings'], ['?', 'Show these shortcuts'], ['Esc', 'Close a window or the gallery'], ['\u2190 \u2191 \u2192 \u2193', 'Move around in the gallery']];
-    openModal('Keyboard shortcuts', '<ul class="keys">' + rows.map(([k, l]) => '<li><span>' + l + '</span><span>' + k.split(' ').map(x => x === '\u2013' ? x : kbd(x)).join(' ') + '</span></li>').join('') + '</ul>');
-  }
+  function shortcutsModal() { openModal('Keyboard shortcuts', keysHtml()); }
 
   // ---------- Gallery: infinite, draggable in every direction ----------
   const Gallery = (function () {
-    let el = null, stage = null, raf = 0, list = [], pool = [], cols = 0, rows = 0;
+    let stage = null, raf = 0, list = [], pool = [], cols = 0, rows = 0;
     let x = 0, y = 0, tx = 0, ty = 0, TW = 250, TH = 333, CW = 0, CH = 0;
     let drag = null;
     const mod = (a, n) => ((a % n) + n) % n;
 
     function tileHtml(it) {
       const st = stateOf(it);
-      return '<span class="g-inner"><span class="g-img s-' + st + (it.image ? ' has-photo' : '') + '">' + photo(it, Math.round(TW * 0.42)) + '<span class="chip">' + esc(chipText(it, st)) + '</span></span>' +
-        '<span class="g-cap">' + favImg(it, 14) + '<span class="g-name">' + esc(it.name) + '</span><span class="g-price">' + money(it.price) + '</span></span></span>';
+      return '<span class="g-inner s-' + st + '"><span class="g-img' + tileClass(it) + '">' + photo(it, Math.round(TW * 0.42)) + '</span>' +
+        '<span class="g-cap"><span class="g-name">' + esc(it.name) + '</span><span class="g-price">' + money(it.price) + '</span></span>' +
+        '<span class="g-sub"><i class="st-dot"></i>' + esc(statusLine(it, st)) + '</span></span>';
     }
     function build() {
       const small = window.innerWidth < 640;
-      TW = small ? 170 : 250; TH = Math.round(TW * 1.33);
-      CW = TW + (small ? 18 : 34); CH = TH + 52 + (small ? 18 : 34);
+      TW = small ? 170 : 240; TH = Math.round(TW * 1.33);
+      CW = TW + (small ? 18 : 34); CH = TH + 64 + (small ? 18 : 30);
       cols = Math.ceil(stage.clientWidth / CW) + 3;
       rows = Math.ceil(stage.clientHeight / CH) + 3;
       stage.innerHTML = '';
@@ -772,6 +891,7 @@
       return list[mod(c + r * step, n)];
     }
     function frame() {
+      if (!stage) return;
       const ease = drag ? 0.35 : (reduceMotion() ? 1 : 0.085);
       x += (tx - x) * ease; y += (ty - y) * ease;
       if (Math.abs(tx - x) < 0.05) x = tx;
@@ -794,7 +914,7 @@
     }
     function onDown(e) {
       if (e.button !== undefined && e.button !== 0) return;
-      drag = { sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, lt: performance.now(), vx: 0, vy: 0, moved: 0, tile: e.target.closest('.g-tile') };
+      drag = { lx: e.clientX, ly: e.clientY, lt: performance.now(), vx: 0, vy: 0, moved: 0, tile: e.target.closest('.g-tile') };
       stage.setPointerCapture(e.pointerId);
       stage.classList.add('dragging');
     }
@@ -815,7 +935,7 @@
       drag = null;
       stage.classList.remove('dragging');
       if (d.moved < 6) {
-        if (d.tile && d.tile.dataset.id) { const it = S.items.find(i => i.id === d.tile.dataset.id); if (it) detail(it); }
+        if (d.tile && d.tile.dataset.id) { const it = S.items.find(i => i.id === d.tile.dataset.id); if (it) openDetailModal(it); }
         return;
       }
       if (!reduceMotion()) { tx += d.vx * 260; ty += d.vy * 260; }
@@ -826,30 +946,25 @@
       if (e.shiftKey && !e.deltaX) tx -= e.deltaY * f; else { tx -= e.deltaX * f; ty -= e.deltaY * f; }
     }
     function onKey(e) {
-      if (!isOpen() || modal.open) return;
+      if (!stage || modal.open || e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = (e.target.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea') return;
       const k = e.key;
-      if (k === 'Escape') { e.preventDefault(); close(); }
+      if (k === 'Escape') { e.preventDefault(); go('finds'); }
       else if (k === 'ArrowLeft') { tx += CW; e.preventDefault(); }
       else if (k === 'ArrowRight') { tx -= CW; e.preventDefault(); }
       else if (k === 'ArrowUp') { ty += CH; e.preventDefault(); }
       else if (k === 'ArrowDown') { ty -= CH; e.preventDefault(); }
-      else if (k === 'n' || k === 'N') { e.preventDefault(); itemForm(null); }
-      else if (k === 'd' || k === 'D') { e.preventDefault(); Theme.toggle(); }
     }
     let resizeT = 0;
-    function onResize() { clearTimeout(resizeT); resizeT = setTimeout(() => { if (isOpen()) build(); }, 120); }
+    function onResize() { clearTimeout(resizeT); resizeT = setTimeout(() => { if (stage) build(); }, 120); }
 
-    function isOpen() { return !!el && !el.hidden; }
-    function open() {
-      list = activeItems();
-      if (!list.length) { toast('Add a few finds first, then open the gallery.'); return; }
-      el = document.getElementById('gallery');
-      el.hidden = false;
+    function mounted() { return !!stage; }
+    function mount(el) {
+      list = galleryItems();
+      if (!list.length) return;
+      stage = el;
       document.body.classList.add('no-scroll');
-      el.innerHTML = '<div class="g-stage" id="g-stage" role="region" aria-label="Gallery of your finds. Drag, scroll or use the arrow keys to move around."></div>' +
-        '<div class="g-top"><p class="g-title">All your finds <span>' + list.length + '</span></p><button class="g-close" data-action="close-gallery" aria-label="Close gallery">' + ICON.x + '<span>Close</span>' + kbd('Esc') + '</button></div>' +
-        '<p class="g-hint">Drag, scroll or use the arrow keys \u00B7 click a find to open it</p>';
-      stage = el.querySelector('#g-stage');
       x = y = tx = ty = 0;
       build();
       stage.addEventListener('pointerdown', onDown);
@@ -860,26 +975,23 @@
       window.addEventListener('resize', onResize);
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(frame);
-      el.querySelector('.g-close').focus();
     }
-    function close() {
-      if (!el) return;
+    function unmount() {
       cancelAnimationFrame(raf);
-      window.removeEventListener('resize', onResize);
-      el.hidden = true;
-      el.innerHTML = '';
       document.body.classList.remove('no-scroll');
+      if (!stage) return;
+      window.removeEventListener('resize', onResize);
       stage = null;
+      drag = null;
     }
     function refresh() {
-      list = activeItems();
-      if (!list.length) { close(); return; }
-      const t = el.querySelector('.g-title span');
-      if (t) t.textContent = list.length;
+      if (!stage) return;
+      list = galleryItems();
+      if (!list.length) { render(); return; }
       pool.forEach(p => { p.key = ''; });
     }
     document.addEventListener('keydown', onKey);
-    return { open, close, isOpen, refresh };
+    return { mount, unmount, mounted, refresh };
   })();
 
   // ---------- Sample data ----------
@@ -901,9 +1013,34 @@
     save(); render(); toast('Sample finds added. Delete them any time.');
   }
 
+
   // ---------- Events ----------
   const find = id => S.items.find(i => i.id === id);
   function go(view) { U.view = view; closeModal(); render(); window.scrollTo(0, 0); }
+
+  function select(id, focusDetail) {
+    U.sel = id; U.noAuto = false;
+    updateFinds();
+    const el = document.querySelector('[data-action="select"][data-id="' + id + '"]');
+    if (el) { el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'nearest', behavior: reduceMotion() ? 'auto' : 'smooth' }); }
+    if (focusDetail || window.innerWidth <= 1020) { const d = document.querySelector('.detail-col'); if (d && window.innerWidth <= 1020) d.scrollIntoView({ block: 'start', behavior: reduceMotion() ? 'auto' : 'smooth' }); }
+  }
+  function moveSel(step) {
+    if (U.view !== 'finds') return;
+    const items = filteredItems();
+    if (!items.length) return;
+    const i = items.findIndex(x => x.id === U.sel);
+    const next = i < 0 ? (step > 0 ? 0 : items.length - 1) : (i + step + items.length) % items.length;
+    select(items[next].id);
+  }
+  function deselect() {
+    const id = U.sel;
+    U.sel = null;
+    if (!isGrid()) U.noAuto = true;
+    updateFinds();
+    const el = id && document.querySelector('[data-action="select"][data-id="' + id + '"]');
+    if (el) el.focus({ preventScroll: true });
+  }
 
   document.addEventListener('click', e => {
     const el = e.target.closest('[data-action]');
@@ -912,28 +1049,49 @@
     const it = id ? find(id) : null;
     switch (a) {
       case 'view': go(el.dataset.view); break;
-      case 'tab': U.tab = el.dataset.tab; U.view = 'finds'; render(); { const s = document.querySelector('.finds'); if (s && window.scrollY < s.offsetTop - 200) s.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' }); } break;
+      case 'tab': U.tab = el.dataset.tab; if (U.view !== 'finds') { U.view = 'finds'; window.scrollTo(0, 0); } refreshViews(); break;
+      case 'gtab': U.tab = el.dataset.tab; render(); break;
+      case 'select': if (it) select(id); break;
+      case 'deselect': deselect(); break;
+      case 'prev': moveSel(-1); break;
+      case 'next': moveSel(1); break;
+      case 'heart': if (it) { it.priority = it.priority === 'must' ? 'nice' : 'must'; save(); showDetail(it); } break;
+      case 'set-view': S.settings.view = el.dataset.v === 'list' ? 'list' : 'grid'; U.noAuto = false; save(); refreshViews(); break;
+      case 'set-nav': S.settings.nav = el.dataset.v === 'side' ? 'side' : 'top'; save(); refreshViews(); break;
+      case 'cal': {
+        const now = new Date();
+        const [Y, M] = (U.calMonth || (now.getFullYear() + '-' + pad(now.getMonth() + 1))).split('-').map(Number);
+        const d = new Date(Y, M - 1 + Number(el.dataset.d), 1);
+        U.calMonth = d.getFullYear() + '-' + pad(d.getMonth() + 1);
+        refreshViews();
+        break;
+      }
       case 'add': itemForm(null); break;
+      case 'paste-link': {
+        const input = document.getElementById('f-url');
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          navigator.clipboard.readText().then(t => { if (t && input) { input.value = t.trim(); input.dispatchEvent(new Event('paste')); input.dispatchEvent(new Event('input')); } })
+            .catch(() => { toast('Press Ctrl+V (or \u2318V) in the link box to paste.'); if (input) input.focus(); });
+        } else if (input) input.focus();
+        break;
+      }
       case 'sample': loadSample(); break;
-      case 'gallery': Gallery.open(); break;
-      case 'close-gallery': Gallery.close(); break;
-      case 'settings': settingsModal(); break;
       case 'toggle-theme': Theme.toggle(); break;
-      case 'theme': Theme.set(el.dataset.theme); modal.querySelectorAll('[data-action="theme"]').forEach(b => b.setAttribute('aria-pressed', String(b === el))); break;
+      case 'theme': Theme.set(el.dataset.theme); document.querySelectorAll('[data-action="theme"]').forEach(b => b.setAttribute('aria-pressed', String(b === el))); break;
       case 'shortcuts': shortcutsModal(); break;
-      case 'open': if (it) detail(it); break;
+      case 'open': if (it) { if (U.view === 'finds' && activeItems().includes(it)) select(id); else openDetailModal(it); } break;
       case 'edit': if (it) itemForm(it); break;
       case 'price': if (it) priceForm(it); break;
       case 'money': if (it) moneyForm(it); break;
       case 'buy': if (it) buyForm(it); break;
       case 'decide': if (it) decideForm(it, el.dataset.mode); break;
-      case 'refetch': if (it) { el.textContent = 'Looking\u2026'; fetchPreview(it.url).then(p => { if (p && p.image) { it.image = p.image; save(); detail(it); refreshViews(); toast('Photo updated.'); } else { el.textContent = 'Refresh photo'; toast('The store didn\u2019t share a photo. Add a photo link in Edit.'); } }); } break;
+      case 'refetch': if (it) { el.textContent = 'Looking\u2026'; fetchPreview(it.url).then(p => { if (p && p.image) { it.image = p.image; save(); showDetail(it); toast('Photo updated.'); } else { el.textContent = 'Refresh photo'; toast('The store didn\u2019t share a photo. Add a photo link in Edit.'); } }); } break;
       case 'letgo': if (it) { it.status = 'dropped'; save(); closeModal(); refreshViews(); toast('Let go. It\u2019s in Bought if you change your mind.'); } break;
-      case 'restore': if (it) { it.status = 'active'; delete it.paid; delete it.boughtAt; save(); closeModal(); render(); toast('Back on your list.'); } break;
+      case 'restore': if (it) { it.status = 'active'; delete it.paid; delete it.boughtAt; save(); closeModal(); refreshViews(); toast('Back on your list.'); } break;
       case 'delete': if (it && confirm('Delete \u201C' + it.name + '\u201D for good?')) { S.items = S.items.filter(i => i.id !== id); save(); closeModal(); refreshViews(); toast('Deleted.'); } break;
       case 'add-sale': saleForm(null); break;
       case 'edit-sale': { const s = S.sales.find(x => x.id === id); if (s) saleForm(s); break; }
-      case 'delete-sale': if (confirm('Delete this sale?')) { S.sales = S.sales.filter(s => s.id !== id); S.items.forEach(i => { if (i.saleId === id) i.saleId = ''; }); save(); closeModal(); render(); } break;
+      case 'delete-sale': if (confirm('Delete this sale?')) { S.sales = S.sales.filter(s => s.id !== id); S.items.forEach(i => { if (i.saleId === id) i.saleId = ''; }); save(); closeModal(); refreshViews(); } break;
       case 'export': {
         const blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
         const link = document.createElement('a');
@@ -944,7 +1102,7 @@
         toast('Backup downloaded.');
         break;
       }
-      case 'reset': if (confirm('Clear your whole list and sales? Download a backup first if you might want it.')) { S = freshState(); save(); closeModal(); render(); toast('Cleared. Fresh start!'); } break;
+      case 'reset': if (confirm('Clear your whole list and sales? Download a backup first if you might want it.')) { const keep = S.settings; S = freshState(); S.settings.nav = keep.nav; S.settings.view = keep.view; U.sel = null; save(); closeModal(); render(); toast('Cleared. Fresh start!'); } break;
       case 'close': closeModal(); break;
     }
   });
@@ -981,8 +1139,9 @@
         Object.assign(it, data);
         toast('Saved.');
       } else {
-        S.items.push({ id: uid(), status: 'active', addedAt: t, history: [{ date: t, price }], photoTried: !!image, ...data });
-        U.tab = 'all';
+        const nid = uid();
+        S.items.push({ id: nid, status: 'active', addedAt: t, history: [{ date: t, price }], photoTried: !!image, ...data });
+        U.tab = 'all'; U.q = ''; U.view = 'finds'; U.sel = nid;
         toast(data.mode === 'undecided' ? 'Added to Still deciding.' : S.settings.coolOff ? 'Added! It rests for ' + S.settings.coolDays + ' days first.' : 'Added to your list!');
       }
       queuePhotos();
@@ -1018,13 +1177,13 @@
   });
 
   document.addEventListener('input', e => {
-    if (e.target.id === 'q') { U.q = e.target.value; const g = document.getElementById('grid'); if (g) g.innerHTML = gridHtml(); updateCount(); }
+    if (e.target.id === 'q') { U.q = e.target.value; updateFinds(); }
   });
 
   document.addEventListener('change', e => {
     const id = e.target.id;
-    if (id === 'set-cool') { S.settings.coolOff = e.target.checked; save(); render(); }
-    if (id === 'set-days') { S.settings.coolDays = Math.min(60, Math.max(1, num(e.target.value) || 7)); save(); render(); }
+    if (id === 'set-cool') { S.settings.coolOff = e.target.checked; save(); refreshViews(); }
+    if (id === 'set-days') { S.settings.coolDays = Math.min(60, Math.max(1, num(e.target.value) || 7)); save(); refreshViews(); }
     if (id === 'import' && e.target.files[0]) {
       const r = new FileReader();
       r.onload = () => {
@@ -1032,7 +1191,8 @@
           const d = JSON.parse(r.result);
           if (!Array.isArray(d.items)) throw new Error('bad');
           if (!confirm('Replace your current list with this backup?')) return;
-          S = { items: d.items, sales: Array.isArray(d.sales) ? d.sales : freshState().sales, settings: { coolOff: !d.settings || d.settings.coolOff !== false, coolDays: (d.settings && d.settings.coolDays) || 7 } };
+          S = { items: d.items, sales: Array.isArray(d.sales) ? d.sales : freshState().sales, settings: readSettings(d.settings) };
+          U.sel = null;
           save(); closeModal(); render(); queuePhotos(); toast('Backup loaded.');
         } catch (err) { toast('That file doesn\u2019t look like a Want List backup.'); }
       };
@@ -1043,24 +1203,33 @@
   // Keyboard shortcuts
   document.addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
-    if (modal.open || Gallery.isOpen()) return;
+    if (modal.open) return;
     const tag = (e.target.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable) {
       if (e.key === 'Escape' && e.target.id === 'q') { e.target.blur(); }
       return;
     }
     const k = e.key;
+    // Cards, rows and sale rows act like buttons.
+    if ((k === 'Enter' || k === ' ') && e.target.matches && e.target.matches('[role="button"][data-action]')) { e.preventDefault(); e.target.click(); return; }
+    if (tag === 'button' && (k === 'Enter' || k === ' ')) return;
     const tabs = { '1': 'all', '2': 'wait', '3': 'save', '4': 'undecided', '5': 'ready' };
-    if (k === 'n' || k === 'N') { e.preventDefault(); itemForm(null); }
+    const low = k.length === 1 ? k.toLowerCase() : k;
+    if (low === 'n') { e.preventDefault(); itemForm(null); }
     else if (k === '/') { e.preventDefault(); if (U.view !== 'finds') { U.view = 'finds'; render(); } const q = document.getElementById('q'); if (q) { q.focus(); q.select(); } }
-    else if (k === 'g' || k === 'G') { e.preventDefault(); Gallery.open(); }
-    else if (k === 'f' || k === 'F') go('finds');
-    else if (k === 'c' || k === 'C') go('sales');
-    else if (k === 'b' || k === 'B') go('bought');
-    else if (k === 's' || k === 'S') { e.preventDefault(); settingsModal(); }
-    else if (k === 'd' || k === 'D') { e.preventDefault(); Theme.toggle(); }
+    else if (low === 'g') go('gallery');
+    else if (low === 'f') go('finds');
+    else if (low === 'c') go('sales');
+    else if (low === 'b') go('bought');
+    else if (low === 's') go('settings');
+    else if (low === 'd') Theme.toggle();
+    else if (low === 't') { S.settings.nav = S.settings.nav === 'side' ? 'top' : 'side'; save(); refreshViews(); toast(S.settings.nav === 'side' ? 'Side bar' : 'Top bar'); }
+    else if (low === 'v') { if (U.view !== 'finds') { U.view = 'finds'; } S.settings.view = isGrid() ? 'list' : 'grid'; U.noAuto = false; save(); refreshViews(); }
+    else if (low === 'j') { e.preventDefault(); moveSel(1); }
+    else if (low === 'k') { e.preventDefault(); moveSel(-1); }
+    else if (k === 'Escape') { if (U.view === 'finds' && U.sel) deselect(); }
     else if (k === '?') { e.preventDefault(); shortcutsModal(); }
-    else if (tabs[k]) { U.tab = tabs[k]; U.view = 'finds'; render(); }
+    else if (tabs[k]) { U.tab = tabs[k]; if (U.view !== 'finds') U.view = 'finds'; refreshViews(); }
   });
 
   // Older saved data used a stamp-card setting; drop it quietly.
