@@ -691,8 +691,8 @@
       ['sleep', 'Sleep on it', n ? 'New finds rest ' + n + (n === 1 ? ' day' : ' days') : 'Off \u00B7 finds can be ready right away'],
       ['sales', 'Sales to watch', S.sales.length + (S.sales.length === 1 ? ' sale' : ' sales') + ' in \u201CWatch during a sale\u201D'],
       ['cats', 'Categories', 'Add or remove categories'],
-      ['backup', 'Backup & data', 'Download, load or clear'],
-      !isPhone() && ['keys', 'Keyboard shortcuts', 'Every key, in one place']
+      ['backup', 'Export & backup', 'Spreadsheet, PDF or full backup'],
+      !touchOnly() && ['keys', 'Keyboard shortcuts', 'Every key, in one place']
     ].filter(Boolean);
   }
   function viewSettings() {
@@ -733,7 +733,7 @@
       const seg = (v, l) => '<button data-action="theme" data-theme="' + v + '" aria-pressed="' + (pref === v) + '">' + SET_ICON[v] + l + '</button>';
       return setTitle('Appearance', 'How Want List looks and where things sit.') +
         setGroup('Theme', 'Light, dark, or the same as your device.', '<div class="seg seg-lg" role="group" aria-label="Theme">' + seg('light', 'Light') + seg('dark', 'Dark') + seg('system', 'Auto') + '</div>') +
-        (isPhone() ? '' : setGroup('Menu', 'Where the menu sits. Press ' + kbd('T') + ' to switch any time.', '<div class="choices">' +
+        (touchOnly() ? '' : setGroup('Menu', 'Where the menu sits. Press ' + kbd('T') + ' to switch any time.', '<div class="choices">' +
           choiceCard('set-nav', 'top', 'Top bar', 'Pages across the top', (st.nav || 'top') === 'top', MINI.top) + choiceCard('set-nav', 'side', 'Side bar', 'Pages down the left', st.nav === 'side', MINI.side) + '</div>')) +
         setGroup('Show finds as', isPhone() ? 'Photos or compact rows.' : 'Press ' + kbd('V') + ' to switch.', '<div class="choices">' +
           choiceCard('set-view', 'grid', 'Grid', isPhone() ? 'Photos first' : 'Photos first, open beside', isGrid(), MINI.grid) + choiceCard('set-view', 'list', 'List', isPhone() ? 'Compact rows' : 'Compact rows, open beside', !isGrid(), MINI.list) + '</div>');
@@ -742,9 +742,18 @@
       setGroup('Rest new finds for', 'Even when a find hits your price, it waits this long before it shows as ready. Choose Never to skip it.', '<div class="select-sm">' + sleepSelect() + '</div>');
     if (k === 'sales') return setTitle('Sales to watch', 'The choices in \u201CWatch during a sale\u201D. They show on the Sale calendar.') + salesBody();
     if (k === 'cats') return setTitle('Categories', 'The choices in \u201CCategory\u201D. They\u2019re also the tabs in Wardrobe.') + catsBody();
-    if (k === 'backup') return setTitle('Backup & data', ACCOUNT ? 'Your list is saved to your account. A backup file is an extra copy you keep.' : 'Your list lives in this browser only. Download a backup now and then.') +
-      setGroup('Backup file', 'Download a copy of everything, or load one you saved before.', '<div class="btn-row"><button class="btn btn-line" data-action="export">Download backup</button><label class="btn btn-line" style="cursor:pointer">Load a backup<input type="file" id="import" accept="application/json,.json" class="sr-only"></label></div>') +
-      setGroup('Start over', 'Removes every find, sale and category' + (ACCOUNT ? ' from your account' : '') + '. This can\u2019t be undone.', '<div class="btn-row"><button class="btn btn-danger" data-action="reset">Clear everything</button></div>');
+    if (k === 'backup') {
+      const n = S.items.length;
+      const row = (action, icon, title, sub, btn) => '<div class="export-row"><span class="set-ico">' + icon + '</span><div class="grow"><p class="t">' + title + '</p><p class="s">' + sub + '</p></div><button class="btn btn-line" data-action="' + action + '"' + (n ? '' : ' disabled') + '>' + btn + '</button></div>';
+      return setTitle('Export your list', ACCOUNT ? 'Your list is saved to your account. Export a copy whenever you like.' : 'Your list lives in this browser only. Export a copy now and then.') +
+        '<div class="set-group">' +
+        row('export-csv', SI('<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M3 15h18M9 3v18"/>'), 'Spreadsheet', 'A table with one row per find. Opens in Excel, Google Sheets or Numbers.', 'Download .csv') +
+        row('export-pdf', SI('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>'), 'PDF', 'A tidy page with photos, grouped by status. To print, keep or send.', 'Save as PDF') +
+        (n ? '' : '<p class="s" style="margin-top:12px">Add a find first, then you can export your list.</p>') + '</div>' +
+        setGroup('Full backup', 'One file with everything, including sales, categories and settings. Use it to restore your list later, here or on another device.',
+          '<div class="btn-row"><button class="btn btn-line" data-action="export">Download full backup</button><label class="btn btn-ghost" style="cursor:pointer">Restore from a backup<input type="file" id="import" accept="application/json,.json" class="sr-only"></label></div>') +
+        setGroup('Start over', 'Removes every find, sale and category' + (ACCOUNT ? ' from your account' : '') + '. This can\u2019t be undone.', '<div class="btn-row"><button class="btn btn-danger" data-action="reset">Clear everything</button></div>');
+    }
     if (k === 'keys') return setTitle('Keyboard shortcuts', 'Press ' + kbd('?') + ' anywhere to see these.') + '<div class="set-group">' + keysHtml() + '</div>';
     return '';
   }
@@ -796,7 +805,7 @@
     const app = document.getElementById('app');
     app.innerHTML = isPhone()
       ? '<div class="wrap' + gm + '">' + phoneHeader() + body + '</div>' + tabbar()
-      : S.settings.nav === 'side'
+      : S.settings.nav === 'side' && !touchOnly()
         ? '<div class="shell">' + sidebar() + '<div class="wrap' + gm + '">' + body + '</div></div>'
         : '<div class="wrap' + gm + '">' + header() + body + '</div>';
     Theme.apply();
@@ -1799,6 +1808,8 @@
       }
       case 'edit-sale': { const s = S.sales.find(x => x.id === id); if (s) saleForm(s); break; }
       case 'delete-sale': ask({ danger: true, title: 'Delete this sale?', text: 'It comes off your calendar, and any finds watching it stop watching it.', ok: 'Delete sale' }).then(yes => { if (yes) { S.sales = S.sales.filter(s => s.id !== id); S.items.forEach(i => { if (i.saleId === id) i.saleId = ''; }); save(); closeModal(); refreshViews(); } }); break;
+      case 'export-csv': Export.csv(); break;
+      case 'export-pdf': Export.pdf(); break;
       case 'export': {
         const blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
         const link = document.createElement('a');
@@ -1806,10 +1817,10 @@
         link.download = 'want-list-backup-' + todayStr() + '.json';
         document.body.appendChild(link); link.click(); link.remove();
         setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-        toast('Backup downloaded.');
+        toast('Full backup downloaded.');
         break;
       }
-      case 'reset': ask({ danger: true, title: 'Clear everything?', text: 'This removes all your finds, bought things and sales from this browser. Download a backup first if you might want them.', ok: 'Clear everything' }).then(yes => { if (!yes) return; const keep = S.settings; S = freshState(); syncCats(); S.settings.nav = keep.nav; S.settings.view = keep.view; U.sel = null; save(); closeModal(); render(); toast('Cleared. Fresh start!'); }); break;
+      case 'reset': ask({ danger: true, title: 'Clear everything?', text: 'This removes all your finds, bought things and sales' + (ACCOUNT ? ' from your account, on every device' : ' from this browser') + '. Export a copy first if you might want them.', ok: 'Clear everything' }).then(yes => { if (!yes) return; const keep = S.settings; S = freshState(); syncCats(); S.settings.nav = keep.nav; S.settings.view = keep.view; U.sel = null; save(); closeModal(); render(); toast('Cleared. Fresh start!'); }); break;
       case 'close': closeModal(); break;
       case 'account-menu': toggleAccountMenu(); break;
       case 'more': moreSheet(); break;
@@ -1975,7 +1986,7 @@
     else if (low === 'b') go('bought');
     else if (low === 's') go('settings');
     else if (low === 'd') Theme.toggle();
-    else if (low === 't') { S.settings.nav = S.settings.nav === 'side' ? 'top' : 'side'; save(); refreshViews(); toast(S.settings.nav === 'side' ? 'Side bar' : 'Top bar'); }
+    else if (low === 't' && !touchOnly()) { S.settings.nav = S.settings.nav === 'side' ? 'top' : 'side'; save(); refreshViews(); toast(S.settings.nav === 'side' ? 'Side bar' : 'Top bar'); }
     else if (low === 'v') { if (U.view !== 'finds') { U.view = 'finds'; } S.settings.view = isGrid() ? 'list' : 'grid'; U.noAuto = false; save(); refreshViews(); }
     else if (low === 'j') { e.preventDefault(); moveSel(1); }
     else if (low === 'k') { e.preventDefault(); moveSel(-1); }
@@ -1985,6 +1996,89 @@
   });
 
 
+
+
+  // ---------- Export: spreadsheet (CSV) and PDF ----------
+  const Export = (function () {
+    const catName = id => { const c = S.categories.find(x => x.id === id); return c ? c.name : (CATEGORIES[id] || 'Other'); };
+    const saleName = id => { const x = saleById(id); return x ? x.name : ''; };
+    const longDate = str => { if (!str) return ''; const d = toDate(String(str).slice(0, 10)); return isNaN(d) ? '' : d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear(); };
+    const day = str => str ? String(str).slice(0, 10) : '';
+    const web = u => /^https?:\/\//i.test(u || '') ? u : '';
+    const GROUPS = [['ready', 'Ready to buy'], ['wait', 'Waiting for a sale or price'], ['save', 'Saving up'], ['undecided', 'Still deciding'], ['bought', 'Bought'], ['dropped', 'Let go']];
+    const groupOf = it => { const st = stateOf(it); return st === 'resting' ? 'ready' : st; };
+    const sorted = () => S.items.slice().sort((a, b) => GROUPS.findIndex(g => g[0] === groupOf(a)) - GROUPS.findIndex(g => g[0] === groupOf(b)) || String(b.addedAt).localeCompare(String(a.addedAt)));
+    const fileBase = () => 'Want List ' + todayStr();
+    function download(name, blob) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }
+    // A spreadsheet cell: quoted, and never read as a formula.
+    const cell = v => { let t = v === undefined || v === null ? '' : String(v); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };
+    function csv() {
+      if (!S.items.length) { toast('Add a find first.'); return; }
+      const head = ['Name', 'Category', 'Store', 'Status', 'Price now (\u20B9)', 'Price I\u2019d pay (\u20B9)', 'Saved so far (\u20B9)', 'Paid (\u20B9)', 'Sale I\u2019m watching', 'Priority', 'In Keepsakes', 'Added on', 'Bought on', 'Notes', 'Link', 'Photo link'];
+      const rows = sorted().map(it => {
+        const st = stateOf(it);
+        return [it.name, catName(it.category), it.store || '', STATUS[st], it.price || 0, it.mode === 'sale' && it.target ? it.target : '', it.mode === 'save' ? (it.saved || 0) : '',
+          st === 'bought' ? (it.paid || it.price || 0) : '', saleName(it.saleId), PRIORITY[it.priority || 'nice'] || '', it.liked ? 'Yes' : 'No',
+          day(it.addedAt), st === 'bought' ? day(it.boughtAt) : '', it.notes || '', web(it.url), web(it.image)];
+      });
+      const text = '\uFEFF' + [head].concat(rows).map(r => r.map(cell).join(',')).join('\r\n') + '\r\n';
+      download(fileBase() + '.csv', new Blob([text], { type: 'text/csv;charset=utf-8' }));
+      toast('Spreadsheet downloaded.');
+    }
+    function pdf() {
+      if (!S.items.length) { toast('Add a find first.'); return; }
+      const w = window.open('', '_blank');
+      if (!w) { toast('Allow pop-ups for this site, then try again.'); return; }
+      const act = activeItems();
+      const total = act.reduce((t, i) => t + (i.price || 0), 0);
+      const saved = act.reduce((t, i) => t + (i.saved || 0), 0);
+      const bought = S.items.filter(i => i.status === 'bought');
+      const spent = bought.reduce((t, i) => t + (i.paid || i.price || 0), 0);
+      const ready = act.filter(i => groupOf(i) === 'ready').length;
+      const who = ACCOUNT ? esc(ACCOUNT.name || ACCOUNT.email) : '';
+      const pic = it => it.image ? '<img src="' + esc(it.image) + '" alt="" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement(\'span\'),{className:\'nopic\'}))">' : '<span class="nopic"></span>';
+      const rowHtml = it => {
+        const st = stateOf(it), pr = progress(it, st);
+        const target = st === 'bought' ? 'Paid ' + money(it.paid || it.price) : it.mode === 'save' ? 'Saved ' + money(it.saved || 0) : it.target ? money(it.target) : '\u2013';
+        const meta = [it.store, catName(it.category), saleName(it.saleId) ? 'Watching ' + saleName(it.saleId) : ''].filter(Boolean).map(esc).join(' \u00B7 ');
+        return '<tr><td class="ph">' + pic(it) + '</td><td><b>' + esc(it.name) + (it.liked ? ' <span class="heart">\u2665</span>' : '') + '</b><small>' + meta + '</small>' + (it.notes ? '<i>' + esc(it.notes) + '</i>' : '') + '</td>' +
+          '<td class="num">' + money(it.price) + '</td><td class="num">' + target + '</td><td>' + esc(pr.label) + '</td><td class="dt">' + longDate(st === 'bought' ? it.boughtAt : it.addedAt) + '</td></tr>';
+      };
+      const groups = GROUPS.map(([g, label]) => {
+        const list = sorted().filter(i => groupOf(i) === g);
+        if (!list.length) return '';
+        return '<section><h2>' + label + ' <span>' + list.length + '</span></h2><table><colgroup><col style="width:52px"><col><col style="width:76px"><col style="width:92px"><col class="c5" style="width:136px"><col style="width:84px"></colgroup><thead><tr><th></th><th>Find</th><th class="num">Price now</th><th class="num">' + (g === 'bought' ? 'Paid' : g === 'save' ? 'Saved' : 'Your price') + '</th><th>Where it\u2019s at</th><th class="dt">' + (g === 'bought' ? 'Bought' : 'Added') + '</th></tr></thead><tbody>' + list.map(rowHtml).join('') + '</tbody></table></section>';
+      }).join('');
+      const doc = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + fileBase() + '</title>' +
+        '<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Inter+Tight:ital,wght@0,600;1,500&display=swap" rel="stylesheet"><style>' +
+        '*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#2A2A33;background:#F7F7FA;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+        '.bar{position:sticky;top:0;display:flex;align-items:center;gap:14px;padding:12px 20px;background:#fff;border-bottom:1px solid #E7E7EE;font-size:14px;color:#6A6A78;z-index:2}.bar .g{flex:1}' +
+        '.bar button{height:40px;padding:0 20px;border:0;border-radius:99px;background:#6558C9;color:#fff;font:600 14px Inter,system-ui,sans-serif;cursor:pointer}' +
+        '.page{max-width:900px;margin:24px auto;padding:40px 44px;background:#fff;border-radius:20px;border:1px solid #E7E7EE}' +
+        '.logo{font-family:"Inter Tight",Inter,sans-serif;font-style:italic;font-weight:500;font-size:24px;letter-spacing:-.02em;color:#6558C9}' +
+        'header{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;padding-bottom:20px;border-bottom:1px solid #E7E7EE}header p{margin:6px 0 0;font-size:13px;color:#6A6A78}' +
+        '.sum{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:22px 0 8px}.sum div{padding:14px 16px;border-radius:14px;background:#F2F2F7}.sum span{display:block;font-size:12px;color:#6A6A78}.sum b{display:block;margin-top:4px;font-family:"Inter Tight",Inter,sans-serif;font-size:20px}' +
+        'section{margin-top:26px;break-inside:auto}h2{margin:0 0 10px;font-family:"Inter Tight",Inter,sans-serif;font-weight:600;font-size:17px}h2 span{display:inline-block;margin-left:6px;padding:1px 9px;border-radius:99px;background:#EEECFB;color:#4D41A8;font-size:12px;vertical-align:2px}' +
+        'table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:12.5px}th{text-align:left;font-weight:600;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:#6A6A78;padding:6px 8px;border-bottom:1px solid #E7E7EE}' +
+        'td{padding:9px 8px;border-bottom:1px solid #EFEFF4;vertical-align:middle}tr{break-inside:avoid}td b{display:block;font-weight:600;font-size:13px}td small{display:block;margin-top:2px;color:#6A6A78}td i{display:block;margin-top:3px;color:#6A6A78;font-size:12px}' +
+        '.num{text-align:right;white-space:nowrap}.dt{white-space:nowrap;color:#6A6A78}.ph{padding-left:0}.ph img,.nopic{display:block;width:44px;height:54px;border-radius:8px;object-fit:cover;background:#ECE9E5}.heart{color:#D9475E}' +
+        'footer{margin-top:30px;padding-top:14px;border-top:1px solid #E7E7EE;font-size:11px;color:#6A6A78;display:flex;justify-content:space-between}' +
+        '@media (max-width:640px){.page{margin:0;border-radius:0;border:0;padding:24px 16px}.sum{grid-template-columns:repeat(2,1fr)}th:nth-child(5),td:nth-child(5),col.c5{display:none}}' +
+        '@media print{body{background:#fff}.bar{display:none}.page{margin:0;max-width:none;border:0;border-radius:0;padding:0}@page{margin:14mm}}' +
+        '</style></head><body><div class="bar"><span class="g">In the print window, choose <b>Save as PDF</b>.</span><button onclick="window.print()">Save as PDF</button></div>' +
+        '<div class="page"><header><div><div class="logo">want list \u2726</div><p>' + (who ? who + ' \u00B7 ' : '') + longDate(todayStr()) + '</p></div><p>' + S.items.length + (S.items.length === 1 ? ' find' : ' finds') + '</p></header>' +
+        '<div class="sum"><div><span>On your list</span><b>' + money(total) + '</b></div><div><span>Saved so far</span><b>' + money(saved) + '</b></div><div><span>Ready to buy</span><b>' + ready + '</b></div><div><span>Spent on ' + bought.length + ' bought</span><b>' + money(spent) + '</b></div></div>' +
+        groups + '<footer><span>Made with Want List \u00B7 mywantlist.vercel.app</span><span>' + longDate(todayStr()) + '</span></footer></div>' +
+        '<script>(function(){var imgs=[].slice.call(document.images),left=imgs.length,go=function(){if(!matchMedia("(pointer:coarse)").matches)setTimeout(function(){window.print()},300)};if(!left)return go();var t=setTimeout(go,4000);imgs.forEach(function(i){if(i.complete){if(!--left){clearTimeout(t);go()}}else i.addEventListener("load",d),i.addEventListener("error",d)});function d(){if(!--left){clearTimeout(t);go()}}})();<\/script></body></html>';
+      w.document.open(); w.document.write(doc); w.document.close();
+    }
+    return { csv, pdf };
+  })();
 
   // ---------- App tour ----------
   // A welcome card the first time someone signs in, then six short steps that each point at a part of the app.
@@ -2148,6 +2242,8 @@
 
   // ---------- Phone: bottom tab bar and the More sheet ----------
   const isPhone = () => window.matchMedia('(max-width: 720px)').matches;
+  // Phones and tablets (touch, no mouse) don't get the top bar / side bar choice.
+  const touchOnly = () => isPhone() || window.matchMedia('(hover: none) and (pointer: coarse)').matches;
   function tabbar() {
     const more = ['sales', 'gallery', 'bought', 'settings'].includes(U.view);
     const tab = (v, label, icon) => '<button data-action="view" data-view="' + v + '" aria-current="' + (U.view === v ? 'page' : 'false') + '">' + icon + '<span>' + label + '</span></button>';

@@ -958,3 +958,35 @@ dialog.sheet { width: min(460px, calc(100vw - 32px)); }
 .tour-hello { animation-name: tourHello; }
 @keyframes tourHello { from { opacity: 0; transform: translate(-50%, calc(-50% + 8px)); } }
 @media (prefers-reduced-motion: reduce) { .tour-dim, .tour-card, .tour-hello { animation: none; } .tour-ring { transition: none; } }
+
+/* ---------- Phone tidy-up ---------- */
+@media (max-width: 720px) {
+  /* Long names wrap to two lines inside the card instead of running past it */
+  .card-title { align-items: stretch; }
+  .card-title .name { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.25; overflow-wrap: anywhere; }
+  .card-body { gap: 5px; }
+  /* Wardrobe: switch and sort share one row */
+  .w-tools { flex-wrap: nowrap; gap: 12px; }
+  .w-tools .select-sort { flex: 1; width: auto; min-width: 0; }
+  .w-toggle { font-size: 13px; gap: 8px; }
+  .cat-tabs { align-self: stretch; }
+  /* Keepsakes: a smaller photo stack */
+  .keep-hero { gap: 14px; }
+  .keep-hero h1 { font-size: 44px; }
+  .keep-stack { width: 160px; height: 100px; }
+  .keep-stack span { width: 76px; height: 98px; border-radius: 14px; border-width: 3px; }
+  .keep-stack span:nth-child(2) { left: 42px; }
+  .keep-stack span:nth-child(3) { left: 84px; }
+  /* Sale calendar: the tag sits under the name so the name has room */
+  .sale-row { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; row-gap: 8px; padding: 14px; }
+  .sale-row .date-block { grid-row: span 2; align-self: start; }
+  .sale-row .tag { grid-column: 2; justify-self: start; }
+  .sale-row .t { font-size: 15px; }
+}
+.export-row { display: flex; align-items: center; gap: 14px; padding: 12px 0; }
+.export-row + .export-row { border-top: 1px solid var(--line); }
+.export-row .grow { flex: 1; min-width: 0; }
+.export-row .t { font-size: 15px; font-weight: 600; }
+.export-row .set-ico { background: var(--soft); color: var(--soft-ink); }
+.export-row .btn { flex-shrink: 0; }
+@media (max-width: 720px) { .export-row { flex-wrap: wrap; } .export-row .btn { margin-left: 52px; } }
