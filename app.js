@@ -8,7 +8,7 @@
   const memory = {};
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return memory[k] || null; } },
-    set(k, v) { try { localStorage.setItem(k, v); } catch (e) { memory[k] = v; } }
+    set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { memory[k] = v; return false; } }
   };
 
   // Typical Indian sale seasons. Dates are estimates; edit them in Sale calendar.
@@ -72,7 +72,12 @@
   let S = load();
   syncCats();
   const U = { view: 'finds', tab: 'all', q: '', sel: null, noAuto: false, calMonth: null, photo: {} };
-  const save = () => store.set(KEY, JSON.stringify(S));
+  let warnedFull = false;
+  const save = () => {
+    const ok = store.set(KEY, JSON.stringify(S));
+    if (!ok && !warnedFull) { warnedFull = true; setTimeout(() => toast('Your browser\u2019s storage is full, so changes may not stay. Remove some uploaded photos or download a backup.'), 0); }
+    if (ok) warnedFull = false;
+  };
 
   // ---------- Helpers ----------
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -114,7 +119,7 @@
     const link = safeUrl(url);
     if (!link) return null;
     try {
-      const r = await fetch('/api/preview?url=' + encodeURIComponent(link));
+      const r = await fetch('/api/preview?v=4&url=' + encodeURIComponent(link));
       if (r.ok && /json/.test(r.headers.get('content-type') || '')) return await r.json();
     } catch (e) { /* not on Vercel (e.g. opened as a file): use Microlink directly */ }
     try {
@@ -128,7 +133,7 @@
 
   // All photos of a find (or of a lookup result), main photo first, each once.
   function photosOf(o) {
-    const list = [o.image].concat(Array.isArray(o.images) ? o.images : []).filter(u => typeof u === 'string' && /^https?:\/\//i.test(u));
+    const list = [o.image].concat(Array.isArray(o.images) ? o.images : []).filter(u => typeof u === 'string' && (/^https?:\/\//i.test(u) || /^data:image\//i.test(u)));
     return list.filter((u, i) => list.indexOf(u) === i).slice(0, 15);
   }
 
@@ -217,7 +222,7 @@
       if (p >= 100) return { p: 100, label: st === 'resting' ? 'fully saved \u00B7 resting' : 'fully saved' };
       return { p, label: p + '% saved \u00B7 ' + money(it.price - (it.saved || 0)) + ' to go' };
     }
-    if (!it.target) return { p: 0, label: 'set your price' };
+    if (!it.target) return { p: 0, label: 'add the price you\u2019d pay' };
     const p = Math.min(100, Math.round(it.target / it.price * 100));
     if (it.price <= it.target) return { p: 100, label: st === 'resting' ? 'hit your price \u00B7 resting' : 'hit your price' };
     const sale = saleById(it.saleId);
@@ -266,6 +271,7 @@
     finds: svg('<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><path d="M7.5 7.5h.01"/>', 18),
     gallery: svg('<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>', 18),
     chev: svg('<path d="m9 6 6 6-6 6"/>', 14, 2.4),
+    upload: svg('<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>', 22, 1.8),
     expand: svg('<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>', 14, 2),
     minus: svg('<path d="M5 12h14"/>', 18, 2.2),
     plusL: svg('<path d="M12 5v14M5 12h14"/>', 18, 2.2),
@@ -419,7 +425,7 @@
       '<div class="d-meta"><div class="store">' + storeFav(it) + '<span>' + esc([shop, CATEGORIES[it.category], PRIORITY[it.priority || 'nice']].filter(Boolean).join(' \u00B7 ')) + '</span></div>' +
       '<span class="pill"><i class="st-dot"></i>' + esc(STATUS[st]) + '</span></div>' +
       '<div class="d-stats"><div><p>' + (st === 'bought' ? 'Paid' : 'Price now') + '</p><b>' + money(st === 'bought' ? (it.paid || it.price) : it.price) + '</b></div>' +
-      '<div><p>' + (it.mode === 'save' ? 'Goal' : 'Your price') + '</p><b>' + (it.mode === 'save' ? money(it.price) : (it.target ? money(it.target) : '\u2014')) + '</b></div>' +
+      '<div><p>' + (it.mode === 'save' ? 'Goal' : 'Price I\u2019d pay') + '</p><b>' + (it.mode === 'save' ? money(it.price) : (it.target ? money(it.target) : '\u2014')) + '</b></div>' +
       '<div><p>Saved</p><b>' + money(it.saved || 0) + '</b></div></div>' +
       body +
       (st === 'resting' ? '<p class="resting">It\u2019s ready, but it\u2019s still resting. Give it ' + restDaysLeft(it) + ' more ' + (restDaysLeft(it) === 1 ? 'day' : 'days') + ' and see if you still love it.</p>' : '') +
@@ -757,7 +763,9 @@
     modal.className = wide ? 'wide' : '';
     modal.innerHTML = '<div class="m-head"><h2 id="modal-title">' + title + '</h2><div class="m-head-r esc">' + kbd('Esc') + '<span>to close</span><button class="icon-btn sm" data-action="close" aria-label="Close">' + ICON.close + '</button></div></div><div class="m-body">' + html + '</div>';
     closeMenu(false);
+    DatePicker.close(false);
     enhanceSelects(modal);
+    DatePicker.enhance(modal);
     if (!modal.open) modal.showModal();
     const first = modal.querySelector('[autofocus], input:not([type=hidden]):not([type=radio]):not([type=checkbox]):not([type=file]), .select-btn, textarea');
     if (first) first.focus();
@@ -771,7 +779,11 @@
     if (b) b.focus();
   }
   const closeModal = () => { closeMenu(false); if (modal.open) modal.close(); };
-  modal.addEventListener('cancel', e => { if (openMenu) { e.preventDefault(); closeMenu(true); } });
+  modal.addEventListener('cancel', e => {
+    if (openMenu) { e.preventDefault(); closeMenu(true); }
+    else if (DatePicker.isOpen()) { e.preventDefault(); DatePicker.close(true); }
+  });
+  modal.addEventListener('close', () => DatePicker.close(false));
   modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
   modal.addEventListener('close', () => { if (Gallery.mounted()) Gallery.refresh(); });
 
@@ -793,15 +805,18 @@
     const hint = !it && S.settings.coolOff ? '<span class="hint-text">New finds sleep for ' + S.settings.coolDays + ' days first</span>' : '';
     openModal(it ? 'Edit find' : 'Add a find',
       '<form class="m-form" data-form="item" data-id="' + (it ? it.id : '') + '" novalidate>' +
-      '<div class="field"><label for="f-url">Product link</label><div class="link-row"><input id="f-url" name="url" type="text" required inputmode="url" autocomplete="off" placeholder="https://www.myntra.com/\u2026" value="' + esc(e.url) + '"' + (it ? '' : ' autofocus') + '>' +
+      '<div class="field"><label for="f-url">Product link <span class="hint">(paste it and I\u2019ll fill in the rest)</span></label><div class="link-row"><input id="f-url" name="url" type="text" inputmode="url" autocomplete="off" placeholder="https://www.myntra.com/\u2026" value="' + esc(e.url) + '"' + (it ? '' : ' autofocus') + '>' +
       '<button type="button" class="btn btn-line" data-action="paste-link">Paste</button></div>' +
-      '<p class="fetch-status" id="fetch-status" aria-live="polite">' + (it ? '' : 'Paste a link and I\u2019ll fill in the photo, name and price.') + '</p></div>' +
-      '<div class="found" id="link-preview" hidden></div>' +
+      '<p class="fetch-status" id="fetch-status" aria-live="polite">' + (it ? '' : 'Paste a link and I\u2019ll fill in the photos, name and price.') + '</p></div>' +
+      '<div class="field"><span class="lbl">Photos <span class="hint">(from the link, or add your own)</span></span>' +
+      '<div class="pz" id="photo-zone"><div class="pz-strip" id="link-preview"></div>' +
+      '<label class="pz-drop" for="f-files">' + ICON.upload + '<span class="pz-t"><b>Drop photos here</b> or <u>browse</u></span><span class="pz-s">JPG, PNG or WebP \u00B7 you can also paste a photo</span>' +
+      '<input id="f-files" type="file" accept="image/*" multiple class="sr-only"></label></div></div>' +
       '<input type="hidden" name="image" id="f-image" value="' + esc(e.image) + '">' +
       '<input type="hidden" name="images" id="f-images" value="' + esc(JSON.stringify(photosOf(e))) + '">' +
       '<div class="fields-2 fields-name"><div class="field"><label for="f-name">Name</label><input id="f-name" name="name" type="text" required maxlength="90" placeholder="Emerald jhumka earrings" value="' + esc(e.name) + '"></div>' +
       '<div class="field"><label for="f-price">Price now</label>' + rupee('f-price', 'price', e.price, ' required') + '</div></div>' +
-      '<div class="fields-2"><div class="field"><label for="f-target">Your price <span class="hint">(optional)</span></label>' + rupee('f-target', 'target', e.target) + '</div>' +
+      '<div class="fields-2"><div class="field"><label for="f-target">Price I\u2019d pay <span class="hint">(optional)</span></label>' + rupee('f-target', 'target', e.target) + '</div>' +
       '<div class="field"><label for="f-cat">Category <span class="hint">(optional)</span></label><select id="f-cat" name="category">' + Object.keys(CATEGORIES).map(k => opt(k, CATEGORIES[k], e.category)).join('') + '</select></div></div>' +
       '<div class="field"><span class="lbl">Status</span><div class="status-chips" role="radiogroup" aria-label="Status">' +
       chip('undecided', 'Still deciding', 'und') + chip('sale', 'Wait for a sale', 'wait') + chip('save', 'Save up for it', 'save') + '</div></div>' +
@@ -814,35 +829,108 @@
       '<div class="field"><label for="f-img">Photo link</label><input id="f-img" type="text" inputmode="url" placeholder="Right-click the product photo \u2192 Copy image address" value="' + esc(e.image) + '"></div>' +
       '</div></details>' +
       '<div class="m-actions">' + hint + '<button type="button" class="btn btn-ghost" data-action="close">Cancel</button><button class="btn btn-accent btn-lg" type="submit">' + (it ? 'Save changes' : 'Add to my list') + '</button></div></form>', true);
-    if (e.image) setPreviewImage(e.image, photosOf(e), true);
+    setPreviewImage(e.image || '', photosOf(e));
     wireLinkField(!it);
   }
 
-  // The found row: main photo, and every other photo from the link to pick the main one from.
-  function setPreviewImage(src, list, editing) {
-    const box = document.getElementById('link-preview');
+  // ---------- Photos in the form: from the link, dropped, browsed or pasted ----------
+  const isUpload = u => /^data:image\//i.test(u || '');
+  function formPhotos() {
+    const all = document.getElementById('f-images');
+    const main = document.getElementById('f-image');
+    let list = [];
+    try { list = JSON.parse((all && all.value) || '[]'); } catch (e) { list = []; }
+    return { main: main ? main.value : '', list: Array.isArray(list) ? list : [] };
+  }
+  function setPreviewImage(src, list) {
+    const strip = document.getElementById('link-preview');
     const hidden = document.getElementById('f-image');
     const all = document.getElementById('f-images');
     const manual = document.getElementById('f-img');
-    const url = document.getElementById('f-url');
-    if (!box || !hidden) return;
-    let photos = list || (all ? (() => { try { return JSON.parse(all.value || '[]'); } catch (e) { return []; } })() : []);
-    if (src && !photos.includes(src)) photos = [src].concat(photos);
-    photos = photos.slice(0, 15);
-    hidden.value = src || '';
-    if (all) all.value = JSON.stringify(src ? photos : []);
-    if (manual && document.activeElement !== manual) manual.value = src || '';
-    if (src) {
-      const shop = storeFromUrl(url ? url.value : '') || 'the store';
-      box.hidden = false;
-      const n = photos.length;
-      box.innerHTML = '<img class="found-main" src="' + esc(src) + '" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.hidden=true">' +
-        '<div class="found-text"><p class="t">' + (editing ? 'Photos' : 'Found on ' + esc(shop)) + '</p><p class="s">' +
-        (n > 1 ? n + ' photos' + (editing ? '' : ' from the link') + '. Click one to make it the main photo.' : (editing ? 'Paste a new link or a photo link to change it.' : 'Photo, name and price filled in for you. Check they look right.')) + '</p>' +
-        (n > 1 ? '<div class="found-strip" role="group" aria-label="Choose the main photo">' + photos.map((u, i) => '<button type="button" class="found-thumb" data-action="pick-photo" data-src="' + esc(u) + '" aria-pressed="' + (u === src) + '" aria-label="Use photo ' + (i + 1) + ' as the main photo"><img src="' + esc(u) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></button>').join('') + '</div>' : '') +
-        '</div>';
-    } else { box.hidden = true; box.innerHTML = ''; }
+    if (!strip || !hidden) return;
+    let photos = (list || formPhotos().list).slice();
+    if (src && !photos.includes(src)) photos.unshift(src);
+    photos = photos.filter((u, i) => u && photos.indexOf(u) === i).slice(0, 15);
+    if (!src || !photos.includes(src)) src = photos[0] || '';
+    hidden.value = src;
+    if (all) all.value = JSON.stringify(photos);
+    if (manual && document.activeElement !== manual) manual.value = isUpload(src) ? '' : src;
+    const zone = document.getElementById('photo-zone');
+    if (zone) zone.classList.toggle('has', photos.length > 0);
+    strip.innerHTML = photos.map((u, i) => '<div class="pz-thumb' + (u === src ? ' main' : '') + '">' +
+      '<button type="button" class="pz-pick" data-action="pick-photo" data-src="' + esc(u) + '" aria-pressed="' + (u === src) + '" aria-label="' + (u === src ? 'Main photo' : 'Make photo ' + (i + 1) + ' the main photo') + '"><img src="' + esc(u) + '" alt="" referrerpolicy="no-referrer" onerror="this.closest(\'.pz-thumb\').remove()"></button>' +
+      (u === src ? '<span class="pz-main">Main</span>' : '') +
+      '<button type="button" class="pz-x" data-action="drop-photo" data-src="' + esc(u) + '" aria-label="Remove photo ' + (i + 1) + '">' + ICON.close + '</button></div>').join('');
   }
+  function dropPhoto(src) {
+    const p = formPhotos();
+    const list = p.list.filter(u => u !== src);
+    setPreviewImage(p.main === src ? list[0] || '' : p.main, list);
+  }
+  // Shrink a photo from your device so it fits in the browser's storage.
+  function readPhoto(file) {
+    return new Promise(resolve => {
+      if (!file || !/^image\//.test(file.type)) return resolve(null);
+      const url = URL.createObjectURL(file);
+      const im = new Image();
+      im.onload = () => {
+        const k = Math.min(1, 1000 / Math.max(im.naturalWidth, im.naturalHeight));
+        const w = Math.max(1, Math.round(im.naturalWidth * k)), h = Math.max(1, Math.round(im.naturalHeight * k));
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const x = c.getContext('2d');
+        x.fillStyle = '#fff'; x.fillRect(0, 0, w, h);
+        x.drawImage(im, 0, 0, w, h);
+        URL.revokeObjectURL(url);
+        resolve(c.toDataURL('image/jpeg', 0.82));
+      };
+      im.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+      im.src = url;
+    });
+  }
+  async function addPhotoFiles(files) {
+    const list = Array.from(files || []).filter(f => /^image\//.test(f.type));
+    if (!list.length) { toast('That isn\u2019t a photo. Try a JPG, PNG or WebP.'); return; }
+    const p = formPhotos();
+    const room = 15 - p.list.length;
+    if (room <= 0) { toast('A find can have up to 15 photos.'); return; }
+    const status = document.getElementById('fetch-status');
+    if (status) { status.textContent = 'Adding photos\u2026'; status.className = 'fetch-status busy'; }
+    const take = list.slice(0, room);
+    const read = (await Promise.all(take.map(readPhoto))).filter(Boolean);
+    if (!document.getElementById('f-images')) return;
+    const now = formPhotos();
+    setPreviewImage(now.main || read[0] || '', now.list.concat(read));
+    const failed = take.length - read.length;
+    if (status) {
+      status.textContent = read.length
+        ? 'Added ' + read.length + (read.length === 1 ? ' photo.' : ' photos.') + (failed ? ' ' + failed + ' couldn\u2019t be read.' : '') + (list.length > room ? ' A find can have up to 15 photos.' : '')
+        : 'Those photos couldn\u2019t be read. Try a JPG or PNG.';
+      status.className = 'fetch-status ' + (read.length ? 'ok' : 'warn');
+    }
+  }
+  // Drag and drop anywhere on the Add a find window, and paste a copied photo.
+  const zoneOf = () => (modal.open ? document.getElementById('photo-zone') : null);
+  const hasFiles = e => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+  let dragDepth = 0;
+  modal.addEventListener('dragenter', e => { const z = zoneOf(); if (!z || !hasFiles(e)) return; e.preventDefault(); dragDepth++; z.classList.add('over'); });
+  modal.addEventListener('dragover', e => { if (zoneOf() && hasFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+  modal.addEventListener('dragleave', () => { const z = zoneOf(); if (!z) return; dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) z.classList.remove('over'); });
+  modal.addEventListener('drop', e => {
+    const z = zoneOf();
+    if (!z) return;
+    e.preventDefault(); dragDepth = 0; z.classList.remove('over');
+    if (e.dataTransfer && e.dataTransfer.files.length) addPhotoFiles(e.dataTransfer.files);
+  });
+  modal.addEventListener('paste', e => {
+    if (!zoneOf() || !e.clipboardData) return;
+    const files = Array.from(e.clipboardData.files || []).filter(f => /^image\//.test(f.type));
+    if (files.length) { e.preventDefault(); addPhotoFiles(files); }
+  });
+  // Dropping a photo just outside the window shouldn't open it in the tab.
+  window.addEventListener('dragover', e => { if (modal.open) e.preventDefault(); });
+  window.addEventListener('drop', e => { if (modal.open) e.preventDefault(); });
+
   function wireLinkField(isNew) {
     const url = document.getElementById('f-url');
     const status = document.getElementById('fetch-status');
@@ -870,7 +958,11 @@
         }
         if (p.title && !name.value.trim()) name.value = p.title;
         if (p.price && !price.value) price.value = p.price;
-        if (p.image) setPreviewImage(p.image, photosOf(p));
+        if (p.image) {
+          const cur = formPhotos();
+          const mine = cur.list.filter(isUpload);
+          setPreviewImage(isUpload(cur.main) ? cur.main : p.image, mine.concat(photosOf(p)));
+        }
         const nPhotos = photosOf(p).length;
         const got = [p.image && (nPhotos > 1 ? nPhotos + ' photos' : 'the photo'), p.title && 'the name', p.price && 'the price'].filter(Boolean);
         const joinAnd = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l[0];
@@ -882,7 +974,9 @@
     url.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 500); });
     url.addEventListener('paste', () => { clearTimeout(timer); timer = setTimeout(run, 50); });
     url.addEventListener('blur', run);
-    if (manual) manual.addEventListener('input', () => setPreviewImage(safeUrl(manual.value) ? manual.value.trim() : ''));
+    if (manual) manual.addEventListener('input', () => { if (safeUrl(manual.value)) setPreviewImage(manual.value.trim()); });
+    const files = document.getElementById('f-files');
+    if (files) files.addEventListener('change', () => { addPhotoFiles(files.files); files.value = ''; });
   }
 
   function decideForm(it, mode) {
@@ -892,7 +986,7 @@
     }
     openModal('Wait for a sale',
       '<form data-form="decide" data-id="' + it.id + '" class="m-form"><p class="meta" style="margin:0">What would you happily pay for <b style="color:var(--ink)">' + esc(it.name) + '</b>? It\u2019s ' + money(it.price) + ' now.</p>' +
-      '<div class="field"><label for="d-target">Your price</label><div class="prefix"><span>\u20B9</span><input id="d-target" name="target" type="number" min="1" required inputmode="numeric" value="' + Math.round(it.price * 0.8) + '"></div></div>' +
+      '<div class="field"><label for="d-target">Price I\u2019d pay</label><div class="prefix"><span>\u20B9</span><input id="d-target" name="target" type="number" min="1" required inputmode="numeric" value="' + Math.round(it.price * 0.8) + '"></div></div>' +
       '<div class="field"><label for="d-sale">Watch during a sale <span class="hint">(optional)</span></label><select id="d-sale" name="saleId">' + saleOptions(it.saleId) + '</select></div>' +
       '<div class="m-actions"><button type="button" class="btn btn-ghost" data-action="close">Cancel</button><button class="btn btn-accent btn-lg" type="submit">Wait for a sale</button></div></form>');
   }
@@ -923,13 +1017,160 @@
     openModal(s ? 'Edit sale' : 'Add a sale',
       '<form data-form="sale" data-id="' + (s ? s.id : '') + '" class="m-form">' +
       '<div class="field"><label for="s-name">Sale name</label><input id="s-name" name="name" type="text" required maxlength="60" placeholder="e.g. Nykaa Pink Friday" value="' + esc(e.name) + '"></div>' +
-      '<div class="fields-2"><div class="field"><label for="s-start">Starts</label><input id="s-start" name="start" type="date" required value="' + esc(e.start) + '"></div>' +
-      '<div class="field"><label for="s-end">Ends</label><input id="s-end" name="end" type="date" required value="' + esc(e.end) + '"></div></div>' +
+      '<div class="fields-2"><div class="field"><label for="s-start">Starts</label><input id="s-start" name="start" type="date" data-range-end="s-end" required value="' + esc(e.start) + '"></div>' +
+      '<div class="field"><label for="s-end">Ends</label><input id="s-end" name="end" type="date" data-range-start="s-start" required value="' + esc(e.end) + '"></div></div>' +
       '<div class="field"><label for="s-stores">Stores <span class="hint">(optional)</span></label><input id="s-stores" name="stores" type="text" maxlength="60" value="' + esc(e.stores) + '"></div>' +
       '<div class="m-actions">' + (s ? '<button type="button" class="btn btn-danger left" data-action="delete-sale" data-id="' + s.id + '">Delete sale</button>' : '') +
       '<button type="button" class="btn btn-ghost" data-action="close">Cancel</button><button class="btn btn-accent btn-lg" type="submit">' + (s ? 'Save' : 'Add sale') + '</button></div></form>');
   }
 
+
+  // ---------- Date picker that matches the app ----------
+  const DatePicker = (function () {
+    let pop = null, btn = null, input = null, view = null;
+    const DOW = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    const WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const key = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    const longDate = v => { const d = toDate(v); return WEEK[d.getDay()] + ', ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear(); };
+    const other = (inp, attr) => (inp && inp.dataset[attr] ? document.getElementById(inp.dataset[attr]) : null);
+    function label(b, inp) { b.querySelector('span').textContent = inp.value ? longDate(inp.value) : 'Pick a date'; }
+    function enhance(root) {
+      root.querySelectorAll('input[type="date"]').forEach(inp => {
+        inp.type = 'hidden';
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'date-btn';
+        b.id = inp.id + '-btn';
+        b.setAttribute('aria-haspopup', 'dialog');
+        b.setAttribute('aria-expanded', 'false');
+        b.innerHTML = ICON.cal + '<span></span>' + ICON.chev;
+        inp.after(b);
+        const lab = root.querySelector('label[for="' + inp.id + '"]');
+        if (lab) lab.htmlFor = b.id;
+        label(b, inp);
+        b.addEventListener('click', () => (pop && btn === b ? close(true) : open(b, inp)));
+      });
+    }
+    // The sale's start and end, so both calendars can shade the days between.
+    function range() {
+      const startEl = input.dataset.rangeStart ? other(input, 'rangeStart') : input;
+      const endEl = input.dataset.rangeEnd ? other(input, 'rangeEnd') : input;
+      const paired = !!(input.dataset.rangeStart || input.dataset.rangeEnd);
+      return {
+        s: paired && startEl ? startEl.value : '',
+        e: paired && endEl ? endEl.value : '',
+        min: input.dataset.rangeStart && startEl ? startEl.value : ''
+      };
+    }
+    function draw(focusKey) {
+      const y = view.getFullYear(), m = view.getMonth();
+      const lead = (new Date(y, m, 1).getDay() + 6) % 7;
+      const days = new Date(y, m + 1, 0).getDate();
+      const r = range(), t = todayStr();
+      let cells = DOW.map(d => '<span class="dp-dow" aria-hidden="true">' + d + '</span>').join('');
+      for (let i = 0; i < lead; i++) cells += '<span></span>';
+      for (let d = 1; d <= days; d++) {
+        const k = y + '-' + pad(m + 1) + '-' + pad(d);
+        const cls = ['dp-day'];
+        if (k === t) cls.push('today');
+        if (k === input.value) cls.push('sel');
+        if (r.s && r.e && k > r.s && k < r.e) cls.push('in');
+        if (r.s && r.e && r.s < r.e && k === r.s) cls.push('start');
+        if (r.s && r.e && r.s < r.e && k === r.e) cls.push('end');
+        const off = r.min && k < r.min;
+        cells += '<button type="button" class="' + cls.join(' ') + '" data-day="' + k + '" tabindex="-1"' + (off ? ' disabled' : '') + ' aria-pressed="' + (k === input.value) + '" aria-label="' + longDate(k) + '">' + d + '</button>';
+      }
+      let note = '';
+      if (r.s && r.e && r.e >= r.s) { const n = daysBetween(r.s, r.e) + 1; note = n + (n === 1 ? ' day' : ' days'); }
+      pop.innerHTML = '<div class="dp-head"><button type="button" class="icon-btn sm" data-dp="prev" aria-label="Previous month">' + ICON.left + '</button><b aria-live="polite">' + MONTHS_LONG[m] + ' ' + y + '</b><button type="button" class="icon-btn sm" data-dp="next" aria-label="Next month">' + ICON.right + '</button></div>' +
+        '<div class="dp-grid">' + cells + '</div>' +
+        '<div class="dp-foot"><button type="button" class="dp-today" data-dp="today">Today</button><span>' + note + '</span></div>';
+      const f = pop.querySelector('[data-day="' + focusKey + '"]:not(:disabled)') || pop.querySelector('.dp-day.sel:not(:disabled)') || pop.querySelector('.dp-day.today:not(:disabled)') || pop.querySelector('.dp-day:not(:disabled)');
+      if (f) { f.tabIndex = 0; if (focusKey !== false) f.focus(); }
+    }
+    function place() {
+      if (!pop || !btn) return;
+      const r = btn.getBoundingClientRect();
+      const h = pop.offsetHeight, w = pop.offsetWidth;
+      let top = r.bottom + 6;
+      if (top + h > window.innerHeight - 8 && r.top - h - 6 > 8) top = r.top - h - 6;
+      const left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
+      pop.style.top = top + 'px';
+      pop.style.left = left + 'px';
+    }
+    function open(b, inp) {
+      close(false);
+      btn = b; input = inp;
+      const base = toDate(inp.value || range().min || todayStr());
+      view = new Date(base.getFullYear(), base.getMonth(), 1);
+      pop = document.createElement('div');
+      pop.className = 'dp';
+      pop.setAttribute('role', 'dialog');
+      pop.setAttribute('aria-label', 'Choose a date');
+      (b.closest('dialog') || document.body).appendChild(pop);
+      b.setAttribute('aria-expanded', 'true');
+      draw(inp.value || todayStr());
+      place();
+      pop.addEventListener('click', onClick);
+      pop.addEventListener('keydown', onKey);
+    }
+    function close(focusBtn) {
+      if (!pop) return;
+      pop.remove();
+      pop = null;
+      if (btn) { btn.setAttribute('aria-expanded', 'false'); if (focusBtn) btn.focus(); }
+      btn = input = null;
+    }
+    function pick(k) {
+      input.value = k;
+      label(btn, input);
+      // Keep the end on or after the start.
+      const end = other(input, 'rangeEnd');
+      if (end && end.value && end.value < k) { end.value = k; const eb = document.getElementById(end.id + '-btn'); if (eb) label(eb, end); }
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      close(true);
+    }
+    function onClick(e) {
+      const d = e.target.closest('[data-day]');
+      if (d && !d.disabled) { pick(d.dataset.day); return; }
+      const a = e.target.closest('[data-dp]');
+      if (!a) return;
+      if (a.dataset.dp === 'prev') { view.setMonth(view.getMonth() - 1); draw(false); }
+      else if (a.dataset.dp === 'next') { view.setMonth(view.getMonth() + 1); draw(false); }
+      else if (a.dataset.dp === 'today') {
+        const t = todayStr(), min = range().min;
+        if (!(min && t < min)) pick(t);
+        else { const md = toDate(min); view = new Date(md.getFullYear(), md.getMonth(), 1); draw(min); }
+      }
+    }
+    function onKey(e) {
+      const k = e.key;
+      if (k === 'Escape') { e.preventDefault(); e.stopPropagation(); close(true); return; }
+      if (k === 'Tab') {
+        const f = Array.from(pop.querySelectorAll('button:not(:disabled)')).filter(b => b.tabIndex !== -1);
+        if (!f.length) return;
+        const i = f.indexOf(document.activeElement);
+        if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+        else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+        return;
+      }
+      const cur = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.day : null;
+      if (!cur) return;
+      const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[k];
+      const d = toDate(cur);
+      if (step) d.setDate(d.getDate() + step);
+      else if (k === 'PageUp') d.setMonth(d.getMonth() - 1);
+      else if (k === 'PageDown') d.setMonth(d.getMonth() + 1);
+      else return;
+      e.preventDefault();
+      view = new Date(d.getFullYear(), d.getMonth(), 1);
+      draw(key(d));
+    }
+    document.addEventListener('pointerdown', e => { if (pop && !pop.contains(e.target) && !(btn && btn.contains(e.target))) close(false); }, true);
+    window.addEventListener('resize', place);
+    document.addEventListener('scroll', place, true);
+    return { enhance, close, isOpen: () => !!pop };
+  })();
 
   // ---------- In-app confirm ----------
   const confirmEl = document.getElementById('confirm');
@@ -1309,12 +1550,13 @@
       case 'money': if (it) moneyForm(it); break;
       case 'buy': if (it) buyForm(it); break;
       case 'decide': if (it) decideForm(it, el.dataset.mode); break;
-      case 'refetch': if (it) { el.textContent = 'Looking\u2026'; fetchPreview(it.url).then(p => { if (p && p.image) { it.image = p.image; it.images = photosOf(p); if (U.photo) delete U.photo[it.id]; save(); showDetail(it); toast(it.images.length > 1 ? it.images.length + ' photos found.' : 'Photo updated.'); } else { el.textContent = 'Refresh photos'; toast('The store didn\u2019t share a photo. Add a photo link in Edit.'); } }); } break;
+      case 'refetch': if (it) { el.textContent = 'Looking\u2026'; fetchPreview(it.url).then(p => { if (p && p.image) { const mine = photosOf(it).filter(u => /^data:image\//i.test(u)); it.image = /^data:image\//i.test(it.image || '') ? it.image : p.image; it.images = photosOf({ image: it.image, images: mine.concat(photosOf(p)) }); if (U.photo) delete U.photo[it.id]; save(); showDetail(it); toast(it.images.length > 1 ? it.images.length + ' photos found.' : 'Photo updated.'); } else { el.textContent = 'Refresh photos'; toast('The store didn\u2019t share any photos. Add your own in Edit.'); } }); } break;
       case 'letgo': if (it) { it.status = 'dropped'; save(); closeModal(); refreshViews(); toast('Let go. It\u2019s in Bought if you change your mind.'); } break;
       case 'restore': if (it) { it.status = 'active'; delete it.paid; delete it.boughtAt; save(); closeModal(); refreshViews(); toast('Back on your list.'); } break;
       case 'zoom': if (it) Viewer.open(it, Number(el.dataset.i) || 0); break;
       case 'show-photo': if (it) showPhoto(el, it, Number(el.dataset.i) || 0); break;
       case 'pick-photo': setPreviewImage(el.dataset.src); break;
+      case 'drop-photo': dropPhoto(el.dataset.src); break;
       case 'delete': if (it) ask({ item: it, danger: true, title: 'Delete \u201C' + it.name + '\u201D?', text: it.status === 'active' ? 'It\u2019s gone for good, with its price history. If you just don\u2019t want it anymore, choose \u201CI don\u2019t want it anymore\u201D instead, so you can bring it back later.' : 'It\u2019s gone for good, with its price history.', cancel: 'Keep it', ok: 'Delete' })
         .then(yes => { if (!yes || !find(id)) return; S.items = S.items.filter(i => i.id !== id); save(); closeModal(); refreshViews(); toast('Deleted.'); }); break;
       case 'add-sale': saleForm(null); break;
@@ -1369,10 +1611,11 @@
     if (kind === 'item') {
       const price = num(d.price);
       const link = safeUrl(d.url);
-      const missing = [!link && 'the product link', !String(d.name || '').trim() && 'a name', price <= 0 && 'the price'].filter(Boolean);
+      if (String(d.url || '').trim() && !link) { toast('That link doesn\u2019t look right. Check it, or leave it empty.'); const el = document.getElementById('f-url'); if (el) el.focus(); return; }
+      const missing = [!String(d.name || '').trim() && 'a name', price <= 0 && 'the price'].filter(Boolean);
       if (missing.length) {
         toast('Please add ' + (missing.length > 1 ? missing.slice(0, -1).join(', ') + ' and ' + missing[missing.length - 1] : missing[0]) + '.');
-        const first = !link ? 'f-url' : !String(d.name || '').trim() ? 'f-name' : 'f-price';
+        const first = !String(d.name || '').trim() ? 'f-name' : 'f-price';
         const el = document.getElementById(first); if (el) el.focus();
         return;
       }
