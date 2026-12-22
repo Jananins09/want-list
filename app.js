@@ -121,13 +121,32 @@
     try {
       const r = await fetch('/api/preview?v=4&url=' + encodeURIComponent(link));
       if (r.ok && /json/.test(r.headers.get('content-type') || '')) return await r.json();
-    } catch (e) { /* not on Vercel (e.g. opened as a file): use Microlink directly */ }
+    } catch (e) { /* not on Vercel (e.g. opened as a file): try the other ways below */ }
+    // Shopify shops share each product (all photos, exact price) as JSON the browser can read.
+    const shop = await shopifyDirect(link);
+    if (shop && (shop.images.length || shop.price)) return shop;
     try {
       const r = await fetch('https://api.microlink.io/?url=' + encodeURIComponent(link));
       const j = await r.json();
       const d = (j && j.data) || {};
       const img = (d.image && d.image.url) || '';
       return { title: d.title || '', image: img, images: img ? [img] : [], price: 0, siteName: d.publisher || '' };
+    } catch (e) { return null; }
+  }
+
+  async function shopifyDirect(link) {
+    try {
+      const u = new URL(link);
+      const m = /\/products\/([^/?#]+)/.exec(u.pathname);
+      if (!m) return null;
+      const r = await fetch(u.origin + '/products/' + m[1] + '.js', { headers: { Accept: 'application/json' } });
+      if (!r.ok) return null;
+      const p = await r.json();
+      const vid = u.searchParams.get('variant');
+      const v = (p.variants || []).find(x => String(x.id) === vid);
+      const cents = v && typeof v.price === 'number' ? v.price : p.price;
+      const images = (p.images || []).map(s => (String(s).startsWith('//') ? 'https:' + s : String(s))).slice(0, 15);
+      return { title: p.title || '', image: images[0] || '', images, price: typeof cents === 'number' ? Math.round(cents / 100) : num(cents), siteName: '' };
     } catch (e) { return null; }
   }
 
