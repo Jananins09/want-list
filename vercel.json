@@ -1,5 +1,15 @@
 {
   "functions": {
     "api/preview.js": { "maxDuration": 20 }
-  }
+  },
+  "headers": [
+    {
+      "source": "/(.*)\\.(html|js|css)",
+      "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+    },
+    {
+      "source": "/",
+      "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+    }
+  ]
 }
