@@ -51,6 +51,7 @@
     s = s || {};
     const out = { coolOff: s.coolOff !== false, coolDays: s.coolDays || 7, nav: s.nav === 'side' ? 'side' : 'top', view: s.view === 'list' ? 'list' : 'grid' };
     // Your own profile photo, if you picked one (a small square picture).
+    if (s.toured) out.toured = true;
     if (typeof s.avatar === 'string' && /^data:image\//.test(s.avatar) && s.avatar.length < 300000) out.avatar = s.avatar;
     return out;
   }
@@ -76,7 +77,7 @@
   syncCats();
   // The heart used to mean "Must have". Finds hearted that way move into Keepsakes once.
   S.items.forEach(i => { if (i.liked === undefined) i.liked = i.priority === 'must'; });
-  const U = { view: 'finds', tab: 'all', q: '', sel: null, noAuto: false, calMonth: null, photo: {}, wCat: 'all', wSort: 'new', wBought: false };
+  const U = { view: 'finds', tab: 'all', q: '', sel: null, noAuto: false, calMonth: null, photo: {}, wCat: 'all', wSort: 'new', wBought: false, setSec: null };
   let warnedFull = false;
   const save = () => {
     const ok = store.set(KEY, JSON.stringify(S));
@@ -339,7 +340,7 @@
   const NAV = [['finds', 'My finds', 'finds'], ['wardrobe', 'Wardrobe', 'hanger'], ['keepsakes', 'Keepsakes', 'keep'], ['sales', 'Sale calendar', 'cal'], ['gallery', 'Gallery', 'gallery'], ['bought', 'Bought', 'bag']];
   const logo = () => '<button class="logo" data-action="view" data-view="finds" aria-label="Want list, go to my finds">want list' + ICON.spark('currentColor', 17) + '</button>';
   const cur = v => ' aria-current="' + (U.view === v ? 'page' : 'false') + '"';
-  const addBtn = () => '<button class="btn btn-accent" data-action="add">' + ICON.plus + 'Add a find ' + kbd('N') + '</button>';
+  const addBtn = () => '<button class="btn btn-accent" data-action="add">' + ICON.plus + 'Add a find</button>';
 
   function header() {
     return '<header class="top"><div class="brand">' + logo() + '<span class="date-pill">' + datePill() + '</span></div>' +
@@ -663,26 +664,89 @@
   const SHORTCUTS = [['N', 'Add a find'], ['/', 'Search your finds'], ['J K', 'Next or previous find'], ['Esc', 'Close the find or a window'], ['+ \u2212 0', 'Zoom a full photo in, out, or back to fit'], ['V', 'List or grid'], ['1 \u2013 5', 'Everything, Waiting, Saving, Deciding, Ready'],
     ['F', 'My finds'], ['W', 'Wardrobe'], ['H', 'Keepsakes'], ['C', 'Sale calendar'], ['G', 'Gallery'], ['B', 'Bought'], ['S', 'Settings'], ['T', 'Top bar or side bar'], ['D', 'Light or dark'], ['?', 'Show these shortcuts']];
   const keysHtml = () => '<ul class="keys">' + SHORTCUTS.map(([k, l]) => '<li><span>' + l + '</span><span>' + k.split(' ').map(x => x === '\u2013' ? x : kbd(x)).join(' ') + '</span></li>').join('') + '</ul>';
+  // Settings: a menu of sections on the left, the open section on the right. On a phone the menu is its own screen.
+  const SI = d => '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+  const SET_ICON = {
+    account: SI('<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>'),
+    appearance: SI('<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.9 1.2-1.8-.5-1-.1-2.2 1.1-2.2H17a4 4 0 0 0 4-4c0-5-4-10-9-10Z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/>'),
+    sleep: SI('<path d="M6 3h12M6 21h12M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9s10 4 10 9"/>'),
+    sales: SI('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/>'),
+    cats: SI('<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><path d="M7.5 7.5h.01"/>'),
+    backup: SI('<path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18Z"/><path d="M12 12v6M9.5 15.5 12 18l2.5-2.5"/>'),
+    keys: SI('<rect x="2" y="6" width="20" height="13" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 15h10"/>'),
+    tour: SI('<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5Z"/>'),
+    light: SI('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+    dark: SI('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/>'),
+    system: SI('<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>'),
+    chev: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>',
+    back: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>',
+    check: '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m8 12.5 2.6 2.5L16 9.5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    ring: '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>'
+  };
+  function setSections() {
+    const n = S.settings.coolOff ? S.settings.coolDays : 0;
+    return [
+      ACCOUNT && ['account', 'Account', 'Profile photo, sign out'],
+      ['appearance', 'Appearance', 'Theme, menu, how finds show'],
+      ['sleep', 'Sleep on it', n ? 'New finds rest ' + n + (n === 1 ? ' day' : ' days') : 'Off \u00B7 finds can be ready right away'],
+      ['sales', 'Sales to watch', S.sales.length + (S.sales.length === 1 ? ' sale' : ' sales') + ' in \u201CWatch during a sale\u201D'],
+      ['cats', 'Categories', 'Add or remove categories'],
+      ['backup', 'Backup & data', 'Download, load or clear'],
+      !isPhone() && ['keys', 'Keyboard shortcuts', 'Every key, in one place']
+    ].filter(Boolean);
+  }
   function viewSettings() {
+    const secs = setSections();
+    const phone = isPhone();
+    if (!U.setSec || !secs.some(x => x[0] === U.setSec)) U.setSec = phone ? null : secs[0][0];
+    const first = ACCOUNT && ACCOUNT.name ? esc(ACCOUNT.name.split(' ')[0]) : '';
+    const head = '<div class="page-head set-head"><div><h1>Settings</h1><p class="sub">' + (first ? 'Hello, ' + first + ' \u2726' : 'Make Want List work the way you like.') + '</p></div></div>';
+    const foot = '<p class="set-foot"><span>Want List</span><a href="privacy.html" target="_blank" rel="noopener">Privacy</a><a href="terms.html" target="_blank" rel="noopener">Terms</a></p>';
+    const item = ([k, t, sub]) => '<button class="set-item" data-action="set-sec" data-sec="' + k + '" aria-current="' + (!phone && U.setSec === k) + '"><span class="set-ico">' + SET_ICON[k] + '</span><span class="grow"><b>' + t + '</b><small>' + sub + '</small></span>' + SET_ICON.chev + '</button>';
+    const tourItem = '<button class="set-item" data-action="start-tour"><span class="set-ico tourico">' + SET_ICON.tour + '</span><span class="grow"><b>Take the tour</b><small>A 1-minute walk-through</small></span>' + SET_ICON.chev + '</button>';
+    const me = ACCOUNT ? '<div class="set-me">' + avatarHtml(46) + '<div class="grow"><p class="t">' + esc(ACCOUNT.name || 'You') + '</p><p class="s">' + esc(ACCOUNT.email) + '</p></div></div>' : '';
+    if (phone && !U.setSec) {
+      const acct = ACCOUNT ? '<button class="set-me set-me-btn" data-action="set-sec" data-sec="account">' + avatarHtml(52) + '<span class="grow"><b>' + esc(ACCOUNT.name || 'You') + '</b><small>Account \u00B7 photo, sign out</small></span>' + SET_ICON.chev + '</button>' : '';
+      return head + acct + '<nav class="set-list" aria-label="Settings sections">' + secs.filter(x => x[0] !== 'account').map(item).join('') + tourItem + '</nav>' + foot;
+    }
+    const pane = '<section class="set-pane" aria-label="' + esc(secs.find(x => x[0] === U.setSec)[1]) + '">' + (phone ? '<button class="set-back" data-action="set-sec" data-sec="">' + SET_ICON.back + 'Settings</button>' : '') + setPane(U.setSec) + '</section>';
+    if (phone) return pane;
+    return head + '<div class="set-card"><aside class="set-rail">' + me + '<nav class="set-nav" aria-label="Settings sections">' + secs.map(item).join('') + '<span class="set-div"></span>' + tourItem + '</nav>' + foot + '</aside>' + pane + '</div>';
+  }
+  const setGroup = (title, sub, body) => '<div class="set-group"><p class="t">' + title + '</p>' + (sub ? '<p class="s">' + sub + '</p>' : '') + body + '</div>';
+  const setTitle = (t, sub) => '<h2 class="set-title">' + t + '</h2><p class="set-sub">' + sub + '</p>';
+  function choiceCard(action, v, title, sub, on, mini) {
+    return '<button class="choice" data-action="' + action + '" data-v="' + v + '" aria-pressed="' + on + '">' + (mini || '') +
+      '<span class="choice-txt"><b>' + title + '</b><small>' + sub + '</small></span><span class="choice-mark">' + (on ? SET_ICON.check : SET_ICON.ring) + '</span></button>';
+  }
+  const MINI = {
+    top: '<span class="mini mini-top"><span class="bar1"></span><span class="body1"></span></span>',
+    side: '<span class="mini"><span class="side1"></span><span class="body1"></span></span>',
+    grid: '<span class="mini mini-grid"><i></i><i></i><i></i><i></i></span>',
+    list: '<span class="mini mini-list"><i></i><i></i><i></i></span>'
+  };
+  function setPane(k) {
     const st = S.settings;
-    const pref = Theme.pref();
-    const seg = (action, attr, v, l, on) => '<button data-action="' + action + '" data-' + attr + '="' + v + '" aria-pressed="' + on + '">' + l + '</button>';
-    const navChoice = (v, l, mini) => '<button class="nav-choice" data-action="set-nav" data-v="' + v + '" aria-pressed="' + ((st.nav || 'top') === v) + '"><b>' + l + ((st.nav || 'top') === v ? '<span class="pill" style="padding:3px 9px;font-size:11px">On</span>' : '') + '</b>' + mini + '</button>';
-    return '<div class="page-head"><div><h1>Settings</h1><p class="sub">Make Want List work the way you like.</p></div></div>' +
-      '<div class="settings-layout"><div class="settings-col">' + accountPanel() +
-      '<section class="panel"><h2>Navigation</h2><p class="s">Where the menu sits. Press ' + kbd('T') + ' to switch any time.</p><div class="nav-choices">' +
-      navChoice('top', 'Top bar', '<span class="mini mini-top"><span class="bar1"></span><span class="body1"></span></span>') +
-      navChoice('side', 'Side bar', '<span class="mini"><span class="side1"></span><span class="body1"></span></span>') + '</div></section>' +
-      '<section class="panel">' +
-      '<div class="setting"><div><p><b>Look</b></p><p class="s">Light, dark, or the same as your device.</p></div><div class="seg" role="group" aria-label="Theme">' + seg('theme', 'theme', 'light', 'Light', pref === 'light') + seg('theme', 'theme', 'dark', 'Dark', pref === 'dark') + seg('theme', 'theme', 'system', 'Auto', pref === 'system') + '</div></div>' +
-      '<div class="setting"><div><p><b>Show finds as</b></p><p class="s">A list with the find open beside it, or a grid of photos.</p></div><div class="seg" role="group" aria-label="Show finds as">' + seg('set-view', 'v', 'list', 'List', !isGrid()) + seg('set-view', 'v', 'grid', 'Grid', isGrid()) + '</div></div>' +
-      '<div class="setting"><div><p><b>Sleep on it</b></p><p class="s">How long new finds rest before they can be ready to buy. Choose Never to skip it.</p></div><div class="select-sm">' + sleepSelect() + '</div></div></section>' +
-      '<section class="panel"><h2>Backup</h2><p class="s">Your list lives in this browser only. Download a backup now and then, and load it on another device to move your list.</p>' +
-      '<div class="btn-row"><button class="btn btn-line" data-action="export">Download backup</button><label class="btn btn-line" style="cursor:pointer">Load a backup<input type="file" id="import" accept="application/json,.json" class="sr-only"></label>' +
-      '<button class="btn btn-danger" data-action="reset">Clear everything</button></div></section></div>' +
-      '<div class="settings-col">' + salesPanel() + catsPanel() +
-      '<section class="panel"><h2>Keyboard shortcuts</h2>' + keysHtml() + '</section></div></div>' +
-      '<footer class="page-foot"><span>Want List</span><a href="privacy.html" target="_blank" rel="noopener">Privacy</a><a href="terms.html" target="_blank" rel="noopener">Terms</a></footer>';
+    if (k === 'account') return accountPane();
+    if (k === 'appearance') {
+      const pref = Theme.pref();
+      const seg = (v, l) => '<button data-action="theme" data-theme="' + v + '" aria-pressed="' + (pref === v) + '">' + SET_ICON[v] + l + '</button>';
+      return setTitle('Appearance', 'How Want List looks and where things sit.') +
+        setGroup('Theme', 'Light, dark, or the same as your device.', '<div class="seg seg-lg" role="group" aria-label="Theme">' + seg('light', 'Light') + seg('dark', 'Dark') + seg('system', 'Auto') + '</div>') +
+        (isPhone() ? '' : setGroup('Menu', 'Where the menu sits. Press ' + kbd('T') + ' to switch any time.', '<div class="choices">' +
+          choiceCard('set-nav', 'top', 'Top bar', 'Pages across the top', (st.nav || 'top') === 'top', MINI.top) + choiceCard('set-nav', 'side', 'Side bar', 'Pages down the left', st.nav === 'side', MINI.side) + '</div>')) +
+        setGroup('Show finds as', isPhone() ? 'Photos or compact rows.' : 'Press ' + kbd('V') + ' to switch.', '<div class="choices">' +
+          choiceCard('set-view', 'grid', 'Grid', isPhone() ? 'Photos first' : 'Photos first, open beside', isGrid(), MINI.grid) + choiceCard('set-view', 'list', 'List', isPhone() ? 'Compact rows' : 'Compact rows, open beside', !isGrid(), MINI.list) + '</div>');
+    }
+    if (k === 'sleep') return setTitle('Sleep on it', 'A pause before you buy, so you\u2019re sure you still want it.') +
+      setGroup('Rest new finds for', 'Even when a find hits your price, it waits this long before it shows as ready. Choose Never to skip it.', '<div class="select-sm">' + sleepSelect() + '</div>');
+    if (k === 'sales') return setTitle('Sales to watch', 'The choices in \u201CWatch during a sale\u201D. They show on the Sale calendar.') + salesBody();
+    if (k === 'cats') return setTitle('Categories', 'The choices in \u201CCategory\u201D. They\u2019re also the tabs in Wardrobe.') + catsBody();
+    if (k === 'backup') return setTitle('Backup & data', ACCOUNT ? 'Your list is saved to your account. A backup file is an extra copy you keep.' : 'Your list lives in this browser only. Download a backup now and then.') +
+      setGroup('Backup file', 'Download a copy of everything, or load one you saved before.', '<div class="btn-row"><button class="btn btn-line" data-action="export">Download backup</button><label class="btn btn-line" style="cursor:pointer">Load a backup<input type="file" id="import" accept="application/json,.json" class="sr-only"></label></div>') +
+      setGroup('Start over', 'Removes every find, sale and category' + (ACCOUNT ? ' from your account' : '') + '. This can\u2019t be undone.', '<div class="btn-row"><button class="btn btn-danger" data-action="reset">Clear everything</button></div>');
+    if (k === 'keys') return setTitle('Keyboard shortcuts', 'Press ' + kbd('?') + ' anywhere to see these.') + '<div class="set-group">' + keysHtml() + '</div>';
+    return '';
   }
   function sleepSelect() {
     const st = S.settings;
@@ -692,23 +756,23 @@
     opts.sort((a, b) => a - b);
     return '<select id="set-sleep" aria-label="Sleep on it">' + opts.map(n => '<option value="' + n + '"' + (n === cur ? ' selected' : '') + '>' + (n === 0 ? 'Never' : n + (n === 1 ? ' day' : ' days')) + '</option>').join('') + '</select>';
   }
-  function salesPanel() {
+  function salesBody() {
     const t = todayStr();
     const list = S.sales.slice().sort((a, b) => (a.end < t) - (b.end < t) || a.start.localeCompare(b.start));
-    return '<section class="panel"><div class="panel-head"><div><h2>Sales to watch</h2><p class="s">The choices in \u201CWatch during a sale\u201D. Click a sale to change its dates.</p></div>' +
+    return '<div class="set-group"><div class="panel-head"><div><p class="t">Your sales</p><p class="s">Click a sale to change its dates.</p></div>' +
       '<button class="btn btn-line btn-sm" data-action="add-sale">' + ICON.plus + 'Add</button></div>' +
       (list.length ? '<ul class="opt-list">' + list.map(s => {
         const n = activeItems().filter(i => i.saleId === s.id).length;
         return '<li class="' + (s.end < t ? 'past' : '') + '"><button class="opt-main" data-action="edit-sale" data-id="' + s.id + '"><b>' + esc(s.name) + '</b><span>' + fmtDate(s.start) + (s.end !== s.start ? ' \u2013 ' + fmtDate(s.end) : '') + (s.end < t ? ' \u00B7 ended' : '') + (n ? ' \u00B7 watching ' + n : '') + '</span></button>' +
           '<button class="icon-btn sm" data-action="delete-sale" data-id="' + s.id + '" aria-label="Remove ' + esc(s.name) + '">' + ICON.close + '</button></li>';
-      }).join('') + '</ul>' : '<p class="s" style="margin-top:12px">No sales yet. Add the ones you care about.</p>') + '</section>';
+      }).join('') + '</ul>' : '<p class="s" style="margin-top:12px">No sales yet. Add the ones you care about.</p>') + '</div>';
   }
-  function catsPanel() {
+  function catsBody() {
     const used = id => S.items.filter(i => i.category === id).length;
-    return '<section class="panel"><h2>Categories</h2><p class="s">The choices in \u201CCategory\u201D. Finds in a category you remove move to Other.</p>' +
+    return setGroup('Your categories', 'Finds in a category you remove move to Other.',
       '<div class="cat-chips">' + S.categories.map(c => '<span class="cat-chip">' + esc(c.name) + (used(c.id) ? '<i>' + used(c.id) + '</i>' : '') +
         (c.id === 'other' ? '' : '<button data-action="del-cat" data-cat="' + esc(c.id) + '" aria-label="Remove ' + esc(c.name) + '">' + ICON.close + '</button>') + '</span>').join('') + '</div>' +
-      '<form class="cat-add" data-form="cat" novalidate><input type="text" name="name" maxlength="30" placeholder="New category, e.g. Sarees" aria-label="New category" autocomplete="off"><button class="btn btn-line" type="submit">' + ICON.plus + 'Add</button></form></section>';
+      '<form class="cat-add" data-form="cat" novalidate><input type="text" name="name" maxlength="30" placeholder="New category, e.g. Sarees" aria-label="New category" autocomplete="off"><button class="btn btn-line" type="submit">' + ICON.plus + 'Add</button></form>');
   }
 
   // ---------- Gallery view ----------
@@ -1607,7 +1671,7 @@
 
   // ---------- Events ----------
   const find = id => S.items.find(i => i.id === id);
-  function go(view) { U.view = view; closeModal(); render(); window.scrollTo(0, 0); }
+  function go(view) { if (view === 'settings' && U.view !== 'settings' && isPhone()) U.setSec = null; U.view = view; closeModal(); render(); window.scrollTo(0, 0); }
 
   // Switch the big photo in a find without redrawing the page.
   function showPhoto(btn, it, i) {
@@ -1670,6 +1734,8 @@
       } break;
       case 'wcat': U.wCat = el.dataset.cat || 'all'; U.sel = null; refreshViews(); break;
       case 'set-view': S.settings.view = el.dataset.v === 'list' ? 'list' : 'grid'; U.noAuto = false; save(); refreshViews(); break;
+      case 'set-sec': U.setSec = el.dataset.sec || null; refreshViews(); if (isPhone()) window.scrollTo(0, 0); else { const f = document.querySelector('.set-pane'); if (f && f.getBoundingClientRect().top < 0) f.scrollIntoView({ block: 'start' }); } break;
+      case 'start-tour': Tour.start(false); break;
       case 'set-nav': S.settings.nav = el.dataset.v === 'side' ? 'side' : 'top'; save(); refreshViews(); break;
       case 'cal': {
         const now = new Date();
@@ -1919,6 +1985,120 @@
   });
 
 
+
+  // ---------- App tour ----------
+  // A welcome card the first time someone signs in, then six short steps that each point at a part of the app.
+  const Tour = (function () {
+    const vis = sel => Array.from(document.querySelectorAll(sel)).find(el => { const r = el.getBoundingClientRect(); return el.offsetParent !== null && r.width > 0 && r.height > 0; });
+    const STEPS = [
+      { t: 'Add your first find', d: 'Paste a product link and the photo, name and price fill in. Or drop in your own photos.', at: () => vis('.tab-add [data-action="add"]') || vis('.top-actions [data-action="add"]') || vis('.sidebar [data-action="add"]') || vis('[data-action="add"]') },
+      { t: 'Everything, at a glance', d: 'Your total and how many finds are waiting, saving, deciding or ready. Tap a group to see just those.', at: () => vis('.glance') },
+      { t: 'Open a find', d: 'Tap a find to set the price you\u2019d pay, update the price when it changes, and mark it bought when it\u2019s yours.', at: () => vis('.main [data-action="select"]') },
+      { t: 'Keep the special ones', d: 'Tap the \u2661 on any find to keep it in Keepsakes, with the ones closest to your heart.', at: () => vis('.main .heart-btn') },
+      { t: 'Never miss a sale', d: 'Pick a sale for a find, and the Sale calendar shows when it starts.', at: () => isPhone() ? vis('.tabbar [data-action="more"]') : vis('[data-action="view"][data-view="sales"]') },
+      { t: 'That\u2019s it', d: 'Take this tour again any time from Settings \u2192 Take the tour.', at: () => isPhone() ? vis('.tabbar [data-action="more"]') : vis('[data-action="view"][data-view="settings"]') }
+    ];
+    let root = null, step = -1, target = null, lastFocus = null;
+    function markSeen() { if (!S.settings.toured) { S.settings.toured = true; save(); } }
+    function close(quiet) {
+      if (!root) return;
+      root.remove(); root = null; step = -1; target = null;
+      document.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true);
+      if (!quiet) markSeen();
+      if (lastFocus && lastFocus.isConnected) lastFocus.focus({ preventScroll: true });
+    }
+    function onKey(e) {
+      if (!root) return;
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; }
+      if (step < 0) return;
+      if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); next(1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); next(-1); }
+      else if (e.key === 'Tab') {
+        const f = Array.from(root.querySelectorAll('button'));
+        const i = f.indexOf(document.activeElement);
+        e.preventDefault(); e.stopPropagation();
+        f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
+      } else e.stopPropagation();
+    }
+    function welcome() {
+      const name = ACCOUNT && ACCOUNT.name ? ', ' + esc(ACCOUNT.name.split(' ')[0]) : '';
+      root.className = 'tour tour-welcome';
+      root.innerHTML = '<div class="tour-dim blur"></div><div class="tour-hello" role="dialog" aria-modal="true" aria-labelledby="tour-h">' +
+        '<div class="tour-art" aria-hidden="true"><i class="s1">' + ICON.spark('currentColor', 22) + '</i><i class="s2">' + ICON.spark('currentColor', 14) + '</i><i class="s3">' + ICON.spark('currentColor', 18) + '</i><i class="s4">' + ICON.spark('currentColor', 11) + '</i><span>want list' + ICON.spark('currentColor', 26) + '</span></div>' +
+        '<div class="tour-hello-body"><h2 id="tour-h">Welcome' + name + '</h2><p>Here\u2019s a quick look around, so you can save what you love and buy it at the right moment.</p>' +
+        '<button class="btn btn-accent tour-go" data-tour="go">Show me around \u00B7 1 min</button><button class="tour-skip" data-tour="skip">Skip, I\u2019ll explore</button></div></div>';
+      root.querySelector('[data-tour="go"]').focus();
+    }
+    function show(i) {
+      step = i;
+      const s = STEPS[i];
+      target = s.at() || null;
+      root.className = 'tour';
+      const dots = STEPS.map((_, j) => '<i' + (j === i ? ' class="on"' : '') + '></i>').join('');
+      root.innerHTML = '<div class="tour-dim' + (target ? ' clear' : '') + '"></div>' + (target ? '<div class="tour-ring" aria-hidden="true"></div>' : '') +
+        '<div class="tour-card" role="dialog" aria-modal="true" aria-labelledby="tour-t" aria-describedby="tour-d"><span class="tour-arrow" aria-hidden="true"></span>' +
+        '<p class="tour-n">STEP ' + (i + 1) + ' OF ' + STEPS.length + '</p><h3 id="tour-t">' + s.t + '</h3><p id="tour-d">' + s.d + '</p>' +
+        '<div class="tour-foot"><span class="tour-dots" aria-hidden="true">' + dots + '</span><span class="grow"></span>' +
+        (i > 0 ? '<button class="tour-skip" data-tour="back">Back</button>' : '<button class="tour-skip" data-tour="skip">Skip</button>') +
+        '<button class="btn btn-accent btn-sm" data-tour="next">' + (i === STEPS.length - 1 ? 'Done' : 'Next') + '</button></div></div>';
+      if (target) {
+        const r = target.getBoundingClientRect();
+        if (r.top < 70 || r.bottom > window.innerHeight - 90) target.scrollIntoView({ block: 'center' });
+      }
+      place();
+      root.querySelector('[data-tour="next"]').focus({ preventScroll: true });
+    }
+    function place() {
+      if (!root || step < 0) return;
+      const card = root.querySelector('.tour-card');
+      const arrow = root.querySelector('.tour-arrow');
+      const vw = window.innerWidth, vh = window.innerHeight, cw = card.offsetWidth, ch = card.offsetHeight, gap = 16;
+      if (!target || !target.isConnected) {
+        card.style.left = Math.round((vw - cw) / 2) + 'px'; card.style.top = Math.round((vh - ch) / 2) + 'px'; arrow.hidden = true; return;
+      }
+      const r = target.getBoundingClientRect();
+      const pad = 6, ring = root.querySelector('.tour-ring');
+      const rad = Math.min(r.height / 2 + pad, parseFloat(getComputedStyle(target).borderTopLeftRadius) + pad || 14);
+      Object.assign(ring.style, { left: (r.left - pad) + 'px', top: (r.top - pad) + 'px', width: (r.width + pad * 2) + 'px', height: (r.height + pad * 2) + 'px', borderRadius: rad + 'px' });
+      const below = vh - r.bottom, above = r.top;
+      let top, up;
+      if (below >= ch + gap + 12 || below >= above) { top = r.bottom + pad + gap; up = true; } else { top = r.top - pad - gap - ch; up = false; }
+      top = Math.max(10, Math.min(vh - ch - 10, top));
+      const cx = r.left + r.width / 2;
+      const left = Math.max(12, Math.min(vw - cw - 12, cx - cw / 2));
+      card.style.left = Math.round(left) + 'px'; card.style.top = Math.round(top) + 'px';
+      arrow.hidden = false;
+      arrow.className = 'tour-arrow ' + (up ? 'up' : 'down');
+      arrow.style.left = Math.round(Math.max(18, Math.min(cw - 32, cx - left - 7))) + 'px';
+    }
+    function next(d) {
+      const n = step + d;
+      if (n < 0) return;
+      if (n >= STEPS.length) { close(); toast('You\u2019re all set \u2726'); return; }
+      show(n);
+    }
+    function start(withWelcome) {
+      if (root) return;
+      lastFocus = document.activeElement;
+      closeModal();
+      if (U.view !== 'finds') { U.view = 'finds'; U.sel = null; render(); }
+      window.scrollTo(0, 0);
+      root = document.createElement('div');
+      document.body.appendChild(root);
+      root.addEventListener('click', e => {
+        const b = e.target.closest('[data-tour]');
+        if (!b) return;
+        const a = b.dataset.tour;
+        if (a === 'skip') close(false); else if (a === 'go') show(0); else if (a === 'next') next(1); else if (a === 'back') next(-1);
+      });
+      document.addEventListener('keydown', onKey, true);
+      window.addEventListener('resize', place); window.addEventListener('scroll', place, true);
+      if (withWelcome) welcome(); else show(0);
+    }
+    return { start, close, isOpen: () => !!root, maybeWelcome: () => { if (!S.settings.toured && !root) setTimeout(() => { if (!S.settings.toured && document.body.classList.contains('wl-in')) start(true); }, 450); } };
+  })();
+
   // ---------- Your account (Google sign-in) ----------
   let ACCOUNT = null;
   let syncState = 'saved';
@@ -1955,17 +2135,15 @@
   document.addEventListener('pointerdown', e => { const m = document.getElementById('acct-menu'); if (m && !m.hidden && !e.target.closest('.acct')) toggleAccountMenu(false); });
   document.addEventListener('keydown', e => { const m = document.getElementById('acct-menu'); if (e.key === 'Escape' && m && !m.hidden) { toggleAccountMenu(false); const b = document.querySelector('[data-action="account-menu"]'); if (b) b.focus(); } });
 
-  function accountPanel() {
+  function accountPane() {
     if (!ACCOUNT) return '';
-    return '<section class="panel acct-panel"><h2>Account</h2>' +
-      '<div class="acct-row"><label class="avatar-edit" for="avatar-file" title="Change photo">' + avatarHtml(64) + '<span class="avatar-cam" aria-hidden="true">' + ICON.camera + '</span>' +
-      '<input id="avatar-file" type="file" accept="image/*" class="sr-only" aria-label="Choose a profile photo"></label><div class="grow"><p class="t">' + esc(ACCOUNT.name || 'You') + '</p><p class="s">' + esc(ACCOUNT.email) + ' \u00B7 signed in with Google</p>' +
-      '<p class="s" data-sync>' + SYNC_TEXT[syncState] + '</p></div>' +
-      '<button class="btn btn-line" data-action="sign-out">Sign out</button></div>' +
-      '<div class="btn-row"><label class="btn btn-line" for="avatar-file" style="cursor:pointer">' + ICON.camera + 'Change photo</label>' +
-      (S.settings.avatar ? '<button class="btn btn-ghost" data-action="avatar-reset">Use my Google photo</button>' : '') + '</div>' +
-      '<p class="s" style="margin-top:14px">Your list is saved to your account, so it\u2019s the same on your phone and laptop. Only you can see it.</p>' +
-      '<div class="btn-row"><button class="btn btn-danger" data-action="delete-account">Delete my account</button></div></section>';
+    return setTitle('Account', 'You\u2019re signed in with Google. Only you can see your list.') +
+      '<div class="set-group acct-big"><label class="avatar-edit" for="avatar-file" title="Change photo">' + avatarHtml(88) + '<span class="avatar-cam" aria-hidden="true">' + ICON.camera + '</span>' +
+      '<input id="avatar-file" type="file" accept="image/*" class="sr-only" aria-label="Choose a profile photo"></label><div class="grow"><p class="acct-name">' + esc(ACCOUNT.name || 'You') + '</p><p class="s">' + esc(ACCOUNT.email) + '</p>' +
+      '<p class="sync-pill" data-sync>' + SYNC_TEXT[syncState] + '</p></div></div>' +
+      setGroup('Profile photo', 'Shown in the top bar and on your phone.', '<div class="btn-row"><label class="btn btn-line" for="avatar-file" style="cursor:pointer">' + ICON.camera + 'Change photo</label>' +
+        (S.settings.avatar ? '<button class="btn btn-ghost" data-action="avatar-reset">Use my Google photo</button>' : '') + '</div>') +
+      setGroup('Signing out', 'Your list stays safe in your account, the same on your phone and laptop.', '<div class="btn-row spread"><button class="btn btn-line" data-action="sign-out">Sign out</button><button class="btn btn-danger" data-action="delete-account">Delete my account</button></div>');
   }
 
   // ---------- Phone: bottom tab bar and the More sheet ----------
@@ -2085,9 +2263,11 @@
       show('in');
       render();
       queuePhotos();
+      Tour.maybeWelcome();
     },
     signedOut() {
       if (!CLOUD) return;
+      Tour.close(true);
       ACCOUNT = null;
       KEY = 'wantlist.v1';
       closeModal();
@@ -2136,6 +2316,7 @@
     show('in');
     render();
     queuePhotos();
+    Tour.maybeWelcome();
   } else {
     show('boot');
     // If Google sign-in can't load (no internet, blocked), say so instead of waiting forever.
