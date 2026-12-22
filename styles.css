@@ -647,3 +647,51 @@ dialog.viewer:has(.v-foot) .v-stage { padding-bottom: 118px; }
 .dp-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
 .dp-today { border: 0; background: var(--field); color: var(--ink); font-size: 13px; font-weight: 600; padding: 7px 14px; border-radius: 99px; }
 .dp-today:hover { background: var(--soft); color: var(--soft-ink); }
+
+/* ---------- Menu with more pages ---------- */
+.nav button { padding: 9px 13px; }
+@media (max-width: 1360px) { .top .date-pill { display: none; } }
+@media (max-width: 1240px) { .nav button { padding: 9px 10px; font-size: 13px; } }
+
+/* ---------- Wardrobe ---------- */
+.w-tools { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.w-toggle { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.select-sort { width: 250px; }
+.cat-tabs { padding: 5px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); align-self: flex-start; max-width: 100%; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+.cat-tabs .filter { white-space: nowrap; }
+
+/* ---------- Keepsakes ---------- */
+.keep-hero { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 34px 36px; border-radius: 28px;
+  background: radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--accent) 26%, transparent) 0%, transparent 55%), radial-gradient(90% 120% at 0% 100%, color-mix(in srgb, var(--wait) 30%, transparent) 0%, transparent 60%), var(--soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--line)); }
+.keep-eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--soft-ink); }
+.keep-eyebrow svg { width: 15px; height: 15px; color: #D9475E; fill: #D9475E; }
+.keep-hero h1 { margin-top: 10px; font-family: var(--display); font-style: italic; font-weight: 500; font-size: 52px; letter-spacing: -0.03em; line-height: 1; color: var(--ink); }
+.keep-line { margin-top: 12px; font-size: 16px; color: var(--muted); }
+.keep-stack { position: relative; width: 230px; height: 150px; flex-shrink: 0; }
+.keep-stack span { position: absolute; top: 0; width: 108px; height: 140px; border-radius: 18px; background-size: cover; background-position: center; background-color: var(--photo-bg); border: 4px solid var(--surface); box-shadow: var(--shadow-soft); }
+.keep-stack span:nth-child(1) { left: 0; transform: rotate(-8deg); top: 8px; }
+.keep-stack span:nth-child(2) { left: 62px; transform: rotate(2deg); z-index: 2; }
+.keep-stack span:nth-child(3) { left: 122px; transform: rotate(9deg); top: 10px; }
+.keep-heart { width: 96px; height: 96px; border-radius: 50%; background: var(--surface); display: flex; align-items: center; justify-content: center; color: #D9475E; box-shadow: var(--shadow-soft); flex-shrink: 0; }
+.keep-heart svg { width: 40px; height: 40px; fill: #D9475E; }
+.finds.keep:not(.split) .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+.finds.keep .card { border-color: color-mix(in srgb, var(--accent) 16%, var(--line)); }
+.finds.keep .card-title { font-size: 17px; }
+.keep-yours { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; }
+.keep-yours .card-title { font-size: 14px; }
+.keep-yours .tile { opacity: .9; }
+.keep-empty { background: var(--surface); }
+@media (max-width: 1020px) {
+  .finds.keep:not(.split) .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .keep-yours { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .select-sort { width: 220px; }
+}
+@media (max-width: 720px) {
+  .keep-hero { flex-direction: column; align-items: flex-start; padding: 26px 22px; }
+  .keep-hero h1 { font-size: 40px; }
+  .keep-stack { width: 200px; height: 140px; }
+  .keep-yours { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .w-tools { width: 100%; justify-content: space-between; }
+  .select-sort { width: 100%; }
+}

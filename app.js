@@ -71,7 +71,9 @@
 
   let S = load();
   syncCats();
-  const U = { view: 'finds', tab: 'all', q: '', sel: null, noAuto: false, calMonth: null, photo: {} };
+  // The heart used to mean "Must have". Finds hearted that way move into Keepsakes once.
+  S.items.forEach(i => { if (i.liked === undefined) i.liked = i.priority === 'must'; });
+  const U = { view: 'finds', tab: 'all', q: '', sel: null, noAuto: false, calMonth: null, photo: {}, wCat: 'all', wSort: 'new', wBought: false };
   let warnedFull = false;
   const save = () => {
     const ok = store.set(KEY, JSON.stringify(S));
@@ -290,6 +292,8 @@
     finds: svg('<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><path d="M7.5 7.5h.01"/>', 18),
     gallery: svg('<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>', 18),
     chev: svg('<path d="m9 6 6 6-6 6"/>', 14, 2.4),
+    hanger: svg('<path d="M12 7a2 2 0 1 1 2-2c0 1-1 1.5-2 2.3V9"/><path d="M12 9 3 15.5a1.2 1.2 0 0 0 .7 2.2h16.6a1.2 1.2 0 0 0 .7-2.2Z"/>', 18),
+    keep: svg('<path d="M19.5 12.6 12 20l-7.5-7.4A5 5 0 1 1 12 6a5 5 0 1 1 7.5 6.6Z"/><path d="M12 10.5v.01"/>', 18),
     upload: svg('<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>', 22, 1.8),
     expand: svg('<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>', 14, 2),
     minus: svg('<path d="M5 12h14"/>', 18, 2.2),
@@ -311,19 +315,20 @@
   const PRIORITY = { must: 'Must have', nice: 'Nice to have', someday: 'Someday' };
   const STATUS = { wait: 'Waiting for sale', save: 'Saving up', undecided: 'Still deciding', ready: 'Ready to buy', resting: 'Sleeping on it', bought: 'Bought', dropped: 'Let go' };
   function statusLine(it, st) {
+    if (st === 'bought') return 'Bought' + (it.boughtAt ? ' ' + fmtDate(it.boughtAt) : '');
     if (st === 'resting') { const d = restDaysLeft(it); return 'Resting \u00B7 ' + d + (d === 1 ? ' day' : ' days') + ' left'; }
     const pr = progress(it, st);
     const short = { wait: 'Waiting', save: 'Saving', undecided: 'Deciding', ready: 'Ready', bought: 'Bought', dropped: 'Let go' }[st];
     return short + ' \u00B7 ' + pr.label.replace('still deciding \u00B7 ', '');
   }
-  const heartBtn = it => '<button class="heart-btn' + (it.priority === 'must' ? ' on' : '') + '" data-action="heart" data-id="' + it.id + '" aria-pressed="' + (it.priority === 'must') + '" aria-label="' + (it.priority === 'must' ? 'Must have. Click to make it nice to have' : 'Mark as must have') + '">' + (it.priority === 'must' ? ICON.heart : ICON.heartLine) + '</button>';
+  const heartBtn = it => '<button class="heart-btn' + (it.liked ? ' on' : '') + '" data-action="heart" data-id="' + it.id + '" aria-pressed="' + !!it.liked + '" aria-label="' + (it.liked ? 'In Keepsakes. Click to take it out' : 'Keep in Keepsakes') + '">' + (it.liked ? ICON.heart : ICON.heartLine) + '</button>';
   const DAYNAMES = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
   const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const datePill = () => { const d = new Date(); return DAYNAMES[d.getDay()] + ' \u00B7 ' + d.getDate() + ' ' + MONTHS[d.getMonth()].toUpperCase(); };
   const isGrid = () => S.settings.view !== 'list';
 
   // ---------- Header and side bar ----------
-  const NAV = [['finds', 'My finds', 'finds'], ['sales', 'Sale calendar', 'cal'], ['gallery', 'Gallery', 'gallery'], ['bought', 'Bought', 'bag']];
+  const NAV = [['finds', 'My finds', 'finds'], ['wardrobe', 'Wardrobe', 'hanger'], ['keepsakes', 'Keepsakes', 'keep'], ['sales', 'Sale calendar', 'cal'], ['gallery', 'Gallery', 'gallery'], ['bought', 'Bought', 'bag']];
   const logo = () => '<button class="logo" data-action="view" data-view="finds" aria-label="Want list, go to my finds">want list' + ICON.spark('currentColor', 17) + '</button>';
   const cur = v => ' aria-current="' + (U.view === v ? 'page' : 'false') + '"';
   const addBtn = () => '<button class="btn btn-accent" data-action="add">' + ICON.plus + 'Add a find ' + kbd('N') + '</button>';
@@ -410,7 +415,7 @@
     const pr = progress(it, st);
     const act = st !== 'bought' && st !== 'dropped';
     const shop = storeName(it);
-    const list = inModal ? [] : filteredItems();
+    const list = inModal ? [] : currentList();
     const idx = list.findIndex(i => i.id === it.id);
     const hist = (it.history || []).slice().reverse().slice(0, 5);
     const head = inModal
@@ -484,7 +489,7 @@
   }
   function updateFinds() {
     const a = document.getElementById('finds-area');
-    if (a) a.innerHTML = findsArea();
+    if (a) a.innerHTML = U.view === 'wardrobe' ? wardrobeArea() : U.view === 'keepsakes' ? keepsakesArea() : findsArea();
   }
   function viewFinds() {
     if (!activeItems().length) {
@@ -495,6 +500,84 @@
     }
     return glance() + toolbar() + '<div id="finds-area">' + findsArea() + '</div>';
   }
+
+  // ---------- Wardrobe: every find, by category ----------
+  const SORTS = [['new', 'Newest first'], ['low', 'Price: low to high'], ['high', 'Price: high to low'], ['close', 'Closest to the price I\u2019d pay']];
+  function wardrobePool() {
+    return S.items.filter(i => i.status === 'active' || (U.wBought && i.status === 'bought'));
+  }
+  function wardrobeItems() {
+    let list = wardrobePool();
+    if (U.wCat !== 'all') list = list.filter(i => (CATEGORIES[i.category] ? i.category : 'other') === U.wCat);
+    const gap = i => (i.target ? Math.max(0, i.price - i.target) / i.target : Infinity);
+    const by = {
+      new: (a, b) => String(b.addedAt).localeCompare(String(a.addedAt)),
+      low: (a, b) => (a.price || 0) - (b.price || 0),
+      high: (a, b) => (b.price || 0) - (a.price || 0),
+      close: (a, b) => gap(a) - gap(b) || (a.price || 0) - (b.price || 0)
+    }[U.wSort] || ((a, b) => 0);
+    // Finds you still want come before ones you bought.
+    return list.slice().sort((a, b) => ((a.status === 'bought') - (b.status === 'bought')) || by(a, b));
+  }
+  function wardrobeArea() {
+    const items = wardrobeItems();
+    if (U.sel && !items.some(i => i.id === U.sel)) U.sel = null;
+    if (!items.length) {
+      return '<div class="empty"><h3>Nothing in ' + esc(U.wCat === 'all' ? 'your wardrobe' : CATEGORIES[U.wCat] || 'this category') + ' yet</h3><p>Finds you add in this category show up here.</p>' +
+        (U.wCat !== 'all' ? '<div class="btn-row"><button class="btn btn-line" data-action="wcat" data-cat="all">Show all</button></div>' : '') + '</div>';
+    }
+    return splitArea(items, card);
+  }
+  function viewWardrobe() {
+    const pool = wardrobePool();
+    const count = id => pool.filter(i => (CATEGORIES[i.category] ? i.category : 'other') === id).length;
+    const cats = S.categories.filter(c => count(c.id) > 0);
+    if (U.wCat !== 'all' && !cats.some(c => c.id === U.wCat)) U.wCat = 'all';
+    const tabs = '<button class="filter" data-action="wcat" data-cat="all" aria-pressed="' + (U.wCat === 'all') + '">All <span class="n">' + pool.length + '</span></button>' +
+      cats.map(c => '<button class="filter" data-action="wcat" data-cat="' + esc(c.id) + '" aria-pressed="' + (U.wCat === c.id) + '">' + esc(c.name) + ' <span class="n">' + count(c.id) + '</span></button>').join('');
+    return '<div class="page-head"><div><h1>Wardrobe</h1><p class="sub">Everything on your list, sorted by what it is.</p></div>' +
+      '<div class="w-tools"><label class="w-toggle"><input type="checkbox" class="switch" id="w-bought"' + (U.wBought ? ' checked' : '') + '>Include bought</label>' +
+      '<div class="select-sort"><select id="w-sort" aria-label="Sort">' + SORTS.map(([v, l]) => '<option value="' + v + '"' + (U.wSort === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></div></div></div>' +
+      (pool.length ? '<div class="filters cat-tabs" role="group" aria-label="Category">' + tabs + '</div><div id="finds-area">' + wardrobeArea() + '</div>'
+        : '<div class="empty"><h3>Your wardrobe is empty</h3><p>Add a find and it lands here, under its category.</p><div class="btn-row">' + addBtn() + '</div></div>');
+  }
+
+  // ---------- Keepsakes: the finds closest to your heart ----------
+  const keepsakeItems = () => S.items.filter(i => i.liked && i.status === 'active').sort((a, b) => String(b.likedAt || b.addedAt).localeCompare(String(a.likedAt || a.addedAt)));
+  function keepsakesArea() {
+    const items = keepsakeItems();
+    if (U.sel && !items.some(i => i.id === U.sel)) U.sel = null;
+    if (!items.length) return '';
+    return splitArea(items, card, 'keep');
+  }
+  function viewKeepsakes() {
+    const items = keepsakeItems();
+    const yours = S.items.filter(i => i.liked && i.status === 'bought');
+    const left = items.reduce((s, i) => s + Math.max(0, (i.price || 0) - (i.saved || 0)), 0);
+    const pics = items.filter(i => i.image).slice(0, 3);
+    const hero = '<section class="keep-hero"><div class="keep-text"><p class="keep-eyebrow">' + ICON.heart + 'Closest to your heart</p><h1>Keepsakes</h1>' +
+      '<p class="keep-line">' + (items.length ? items.length + (items.length === 1 ? ' find' : ' finds') + ' you treasure most \u00B7 ' + money(left) + (items.length === 1 ? ' to make it yours' : ' to make them yours') : 'The finds you love the most, all in one place.') + '</p></div>' +
+      (pics.length ? '<div class="keep-stack" aria-hidden="true">' + pics.map(i => '<span style="background-image:url(\'' + esc(i.image).replace(/'/g, '%27') + '\')"></span>').join('') + '</div>' : '<div class="keep-heart" aria-hidden="true">' + ICON.heart + '</div>') + '</section>';
+    const empty = '<div class="empty keep-empty"><h3>Nothing kept yet</h3><p>Tap the \u2661 on any find to keep it here, with the ones that matter most.</p><div class="btn-row"><button class="btn btn-line" data-action="view" data-view="finds">Go to my finds</button></div></div>';
+    const yoursHtml = yours.length ? '<p class="section-title">Already yours</p><div class="grid keep-yours">' + yours.map(it =>
+      '<div class="card s-bought" role="button" tabindex="0" data-action="open" data-id="' + it.id + '" aria-label="' + esc(it.name) + '"><div class="tile' + tileClass(it) + '">' + photo(it, 80) + '<span class="badge">\u2713 Yours</span></div>' +
+      '<div class="card-body"><div class="card-title"><span class="name">' + esc(it.name) + '</span><span class="price">' + money(it.paid || it.price) + '</span></div></div></div>').join('') + '</div>' : '';
+    return hero + (items.length ? '<div id="finds-area">' + keepsakesArea() + '</div>' : empty) + yoursHtml;
+  }
+
+  // The shared layout: cards on the left, the open find beside them.
+  function splitArea(items, render, extra) {
+    const sel = U.sel ? find(U.sel) : null;
+    return '<div class="finds' + (sel ? ' split' : '') + (extra ? ' ' + extra : '') + '"><div class="finds-left"><div class="grid">' + items.map(render).join('') + '</div></div>' +
+      (sel ? '<div class="detail-col">' + detailHtml(sel, false) + '</div>' : '') + '</div>';
+  }
+  // Which list the open find belongs to, for "Find 3 of 8" and J / K.
+  function currentList() {
+    if (U.view === 'wardrobe') return wardrobeItems();
+    if (U.view === 'keepsakes') return keepsakeItems();
+    return filteredItems();
+  }
+  const LIST_VIEWS = ['finds', 'wardrobe', 'keepsakes'];
 
   // ---------- Sale calendar ----------
   function viewSales() {
@@ -569,7 +652,7 @@
 
   // ---------- Settings ----------
   const SHORTCUTS = [['N', 'Add a find'], ['/', 'Search your finds'], ['J K', 'Next or previous find'], ['Esc', 'Close the find or a window'], ['+ \u2212 0', 'Zoom a full photo in, out, or back to fit'], ['V', 'List or grid'], ['1 \u2013 5', 'Everything, Waiting, Saving, Deciding, Ready'],
-    ['F', 'My finds'], ['C', 'Sale calendar'], ['G', 'Gallery'], ['B', 'Bought'], ['S', 'Settings'], ['T', 'Top bar or side bar'], ['D', 'Light or dark'], ['?', 'Show these shortcuts']];
+    ['F', 'My finds'], ['W', 'Wardrobe'], ['H', 'Keepsakes'], ['C', 'Sale calendar'], ['G', 'Gallery'], ['B', 'Bought'], ['S', 'Settings'], ['T', 'Top bar or side bar'], ['D', 'Light or dark'], ['?', 'Show these shortcuts']];
   const keysHtml = () => '<ul class="keys">' + SHORTCUTS.map(([k, l]) => '<li><span>' + l + '</span><span>' + k.split(' ').map(x => x === '\u2013' ? x : kbd(x)).join(' ') + '</span></li>').join('') + '</ul>';
   function viewSettings() {
     const st = S.settings;
@@ -630,7 +713,7 @@
   }
 
   // ---------- Render ----------
-  const VIEWS = { finds: viewFinds, sales: viewSales, gallery: viewGallery, bought: viewBought, settings: viewSettings };
+  const VIEWS = { wardrobe: viewWardrobe, keepsakes: viewKeepsakes, finds: viewFinds, sales: viewSales, gallery: viewGallery, bought: viewBought, settings: viewSettings };
   function render() {
     Gallery.unmount();
     if (!VIEWS[U.view]) U.view = 'finds';
@@ -641,7 +724,7 @@
       ? '<div class="shell">' + sidebar() + '<div class="wrap' + gm + '">' + body + '</div></div>'
       : '<div class="wrap' + gm + '">' + header() + body + '</div>';
     Theme.apply();
-    if (U.view === 'settings') enhanceSelects(app);
+    if (U.view === 'settings' || U.view === 'wardrobe') enhanceSelects(app);
     if (U.view === 'gallery') { fitGallery(); const st = document.getElementById('g-stage'); if (st && galleryItems().length) Gallery.mount(st); }
   }
   // The gallery fills the window from just under the top bar to the bottom edge.
@@ -1510,8 +1593,8 @@
     if (focusDetail || window.innerWidth <= 1020) { const d = document.querySelector('.detail-col'); if (d && window.innerWidth <= 1020) d.scrollIntoView({ block: 'start', behavior: reduceMotion() ? 'auto' : 'smooth' }); }
   }
   function moveSel(step) {
-    if (U.view !== 'finds') return;
-    const items = filteredItems();
+    if (!LIST_VIEWS.includes(U.view)) return;
+    const items = currentList();
     if (!items.length) return;
     const i = items.findIndex(x => x.id === U.sel);
     const next = i < 0 ? (step > 0 ? 0 : items.length - 1) : (i + step + items.length) % items.length;
@@ -1520,7 +1603,7 @@
   function deselect() {
     const id = U.sel;
     U.sel = null;
-    if (!isGrid()) U.noAuto = true;
+    if (U.view === 'finds' && !isGrid()) U.noAuto = true;
     updateFinds();
     const el = id && document.querySelector('[data-action="select"][data-id="' + id + '"]');
     if (el) el.focus({ preventScroll: true });
@@ -1539,7 +1622,13 @@
       case 'deselect': deselect(); break;
       case 'prev': moveSel(-1); break;
       case 'next': moveSel(1); break;
-      case 'heart': if (it) { it.priority = it.priority === 'must' ? 'nice' : 'must'; save(); showDetail(it); } break;
+      case 'heart': if (it) {
+        it.liked = !it.liked;
+        if (it.liked) it.likedAt = new Date().toISOString(); else delete it.likedAt;
+        save(); showDetail(it);
+        toast(it.liked ? 'Kept in Keepsakes \u2661' : 'Taken out of Keepsakes.');
+      } break;
+      case 'wcat': U.wCat = el.dataset.cat || 'all'; U.sel = null; refreshViews(); break;
       case 'set-view': S.settings.view = el.dataset.v === 'list' ? 'list' : 'grid'; U.noAuto = false; save(); refreshViews(); break;
       case 'set-nav': S.settings.nav = el.dataset.v === 'side' ? 'side' : 'top'; save(); refreshViews(); break;
       case 'cal': {
@@ -1563,7 +1652,7 @@
       case 'toggle-theme': Theme.toggle(); break;
       case 'theme': Theme.set(el.dataset.theme); document.querySelectorAll('[data-action="theme"]').forEach(b => b.setAttribute('aria-pressed', String(b === el))); break;
       case 'shortcuts': shortcutsModal(); break;
-      case 'open': if (it) { if (U.view === 'finds' && activeItems().includes(it)) select(id); else openDetailModal(it); } break;
+      case 'open': if (it) { if (LIST_VIEWS.includes(U.view) && currentList().includes(it)) select(id); else openDetailModal(it); } break;
       case 'edit': if (it) itemForm(it); break;
       case 'price': if (it) priceForm(it); break;
       case 'money': if (it) moneyForm(it); break;
@@ -1710,6 +1799,8 @@
 
   document.addEventListener('change', e => {
     const id = e.target.id;
+    if (id === 'w-sort') { U.wSort = e.target.value; refreshViews(); }
+    if (id === 'w-bought') { U.wBought = e.target.checked; refreshViews(); }
     if (id === 'set-sleep') { const n = num(e.target.value); S.settings.coolOff = n > 0; if (n > 0) S.settings.coolDays = n; save(); refreshViews(); toast(n > 0 ? 'New finds rest for ' + n + (n === 1 ? ' day.' : ' days.') : 'Sleep on it is off.'); }
     if (id === 'set-cool') { S.settings.coolOff = e.target.checked; save(); refreshViews(); }
     if (id === 'set-days') { S.settings.coolDays = Math.min(60, Math.max(1, num(e.target.value) || 7)); save(); refreshViews(); }
@@ -1750,6 +1841,8 @@
     if (low === 'n') { e.preventDefault(); itemForm(null); }
     else if (k === '/') { e.preventDefault(); if (U.view !== 'finds') { U.view = 'finds'; render(); } const q = document.getElementById('q'); if (q) { q.focus(); q.select(); } }
     else if (low === 'g') go('gallery');
+    else if (low === 'w') go('wardrobe');
+    else if (low === 'h') go('keepsakes');
     else if (low === 'f') go('finds');
     else if (low === 'c') go('sales');
     else if (low === 'b') go('bought');
@@ -1759,7 +1852,7 @@
     else if (low === 'v') { if (U.view !== 'finds') { U.view = 'finds'; } S.settings.view = isGrid() ? 'list' : 'grid'; U.noAuto = false; save(); refreshViews(); }
     else if (low === 'j') { e.preventDefault(); moveSel(1); }
     else if (low === 'k') { e.preventDefault(); moveSel(-1); }
-    else if (k === 'Escape') { if (U.view === 'finds' && U.sel) deselect(); }
+    else if (k === 'Escape') { if (LIST_VIEWS.includes(U.view) && U.sel) deselect(); }
     else if (k === '?') { e.preventDefault(); shortcutsModal(); }
     else if (tabs[k]) { U.tab = tabs[k]; if (U.view !== 'finds') U.view = 'finds'; refreshViews(); }
   });

@@ -22,7 +22,7 @@ Store icons come from Google's public favicon service.
 
 ## Keyboard shortcuts
 
-N add a find · / search · J / K next or previous find · Esc close the find · V list or grid · 1–5 switch tabs · F my finds · C sale calendar · G gallery · B bought · S settings · T top bar or side bar · D light or dark · ? all shortcuts
+N add a find · / search · J / K next or previous find · Esc close the find · V list or grid · 1–5 switch tabs · F my finds · W wardrobe · H keepsakes · C sale calendar · G gallery · B bought · S settings · T top bar or side bar · D light or dark · ? all shortcuts
 
 ## Light and dark
 
