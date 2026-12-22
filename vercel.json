@@ -1,7 +1,4 @@
 {
-  "functions": {
-    "api/preview.js": { "maxDuration": 20 }
-  },
   "headers": [
     {
       "source": "/(.*)\\.(html|js|css)",
