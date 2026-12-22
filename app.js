@@ -24,10 +24,19 @@
     { name: 'Diwali sales', start: '2027-10-18', end: '2027-10-28', stores: 'Everywhere' }
   ];
 
-  const CATEGORIES = {
-    clothes: 'Clothes', ethnic: 'Ethnic wear', jewellery: 'Jewellery', shoes: 'Shoes',
-    bags: 'Bags', beauty: 'Beauty', home: 'Home', gadgets: 'Gadgets', other: 'Other'
-  };
+  const DEFAULT_CATS = [['clothes', 'Clothes'], ['ethnic', 'Ethnic wear'], ['jewellery', 'Jewellery'], ['shoes', 'Shoes'],
+    ['bags', 'Bags'], ['beauty', 'Beauty'], ['home', 'Home'], ['gadgets', 'Gadgets'], ['other', 'Other']].map(([id, name]) => ({ id, name }));
+  // Filled from your own category list (Settings \u2192 Categories).
+  const CATEGORIES = {};
+  function readCats(list) {
+    const ok = Array.isArray(list) ? list.filter(c => c && c.id && c.name).map(c => ({ id: String(c.id), name: String(c.name).slice(0, 30) })) : DEFAULT_CATS.map(c => ({ ...c }));
+    if (!ok.some(c => c.id === 'other')) ok.push({ id: 'other', name: 'Other' });
+    return ok;
+  }
+  function syncCats() {
+    Object.keys(CATEGORIES).forEach(k => delete CATEGORIES[k]);
+    S.categories.forEach(c => { CATEGORIES[c.id] = c.name; });
+  }
   const KNOWN_STORES = {
     'myntra.com': 'Myntra', 'ajio.com': 'Ajio', 'amazon.in': 'Amazon', 'amazon.com': 'Amazon', 'amzn.in': 'Amazon', 'amzn.to': 'Amazon',
     'flipkart.com': 'Flipkart', 'nykaa.com': 'Nykaa', 'nykaafashion.com': 'Nykaa Fashion', 'tanishq.co.in': 'Tanishq', 'meesho.com': 'Meesho',
@@ -43,7 +52,7 @@
     return { coolOff: s.coolOff !== false, coolDays: s.coolDays || 7, nav: s.nav === 'side' ? 'side' : 'top', view: s.view === 'list' ? 'list' : 'grid' };
   }
   function freshState() {
-    return { items: [], sales: DEFAULT_SALES.map(s => ({ id: uid(), ...s })), settings: readSettings(null) };
+    return { items: [], sales: DEFAULT_SALES.map(s => ({ id: uid(), ...s })), categories: readCats(null), settings: readSettings(null) };
   }
   function load() {
     try {
@@ -54,13 +63,15 @@
       return {
         items: Array.isArray(d.items) ? d.items : [],
         sales: Array.isArray(d.sales) ? d.sales : base.sales,
+        categories: readCats(d.categories),
         settings: readSettings(d.settings)
       };
     } catch (e) { return freshState(); }
   }
 
   let S = load();
-  const U = { view: 'finds', tab: 'all', q: '', sel: null, noAuto: false, calMonth: null };
+  syncCats();
+  const U = { view: 'finds', tab: 'all', q: '', sel: null, noAuto: false, calMonth: null, photo: {} };
   const save = () => store.set(KEY, JSON.stringify(S));
 
   // ---------- Helpers ----------
@@ -110,8 +121,15 @@
       const r = await fetch('https://api.microlink.io/?url=' + encodeURIComponent(link));
       const j = await r.json();
       const d = (j && j.data) || {};
-      return { title: d.title || '', image: (d.image && d.image.url) || '', price: 0, siteName: d.publisher || '' };
+      const img = (d.image && d.image.url) || '';
+      return { title: d.title || '', image: img, images: img ? [img] : [], price: 0, siteName: d.publisher || '' };
     } catch (e) { return null; }
+  }
+
+  // All photos of a find (or of a lookup result), main photo first, each once.
+  function photosOf(o) {
+    const list = [o.image].concat(Array.isArray(o.images) ? o.images : []).filter(u => typeof u === 'string' && /^https?:\/\//i.test(u));
+    return list.filter((u, i) => list.indexOf(u) === i).slice(0, 15);
   }
 
   // Fetch photos for older finds that have a link but no photo yet, two at a time.
@@ -129,7 +147,7 @@
       running++;
       fetchPreview(it.url).then(p => {
         it.photoTried = true;
-        if (p && p.image) { it.image = p.image; save(); refreshViews(); }
+        if (p && p.image) { it.image = p.image; it.images = photosOf(p); save(); refreshViews(); }
         else save();
       }).finally(() => { running--; pump(); });
     }
@@ -247,7 +265,12 @@
     grid4: svg('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>', 16, 2),
     finds: svg('<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><path d="M7.5 7.5h.01"/>', 18),
     gallery: svg('<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>', 18),
-    chev: svg('<path d="m9 6 6 6-6 6"/>', 14, 2.4)
+    chev: svg('<path d="m9 6 6 6-6 6"/>', 14, 2.4),
+    expand: svg('<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>', 14, 2),
+    minus: svg('<path d="M5 12h14"/>', 18, 2.2),
+    plusL: svg('<path d="M12 5v14M5 12h14"/>', 18, 2.2),
+    trash: svg('<path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15M10 11v6M14 11v6"/>', 22, 1.8),
+    alert: svg('<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/>', 22, 1.8)
   });
   const kbd = k => '<kbd>' + esc(k) + '</kbd>';
   const FAVC = ['#6558C9', '#C2415B', '#2F8F6B', '#C98A1E', '#3A6FB0', '#8B5CA8', '#D2691E'];
@@ -373,7 +396,11 @@
       : '<button class="icon-btn sm" data-action="prev" aria-label="Previous find (K)"' + (list.length < 2 ? ' disabled' : '') + '>' + ICON.left + '</button>' +
         '<button class="icon-btn sm" data-action="next" aria-label="Next find (J)"' + (list.length < 2 ? ' disabled' : '') + '>' + ICON.right + '</button>' +
         '<button class="icon-btn sm" data-action="deselect" aria-label="Close (Esc)">' + ICON.close + '</button>';
-    const img = it.image ? '<img class="blur" src="' + esc(it.image) + '" alt="" aria-hidden="true" referrerpolicy="no-referrer" onerror="this.remove()"><img class="main" src="' + esc(it.image) + '" alt="' + esc(it.name) + '" referrerpolicy="no-referrer" onerror="this.parentNode.querySelectorAll(\'img\').forEach(function(i){i.remove()})">' : '';
+    const photos = photosOf(it);
+    const pi = Math.min(U.photo[it.id] || 0, Math.max(0, photos.length - 1));
+    const shown = photos[pi] || it.image;
+    const img = shown ? '<img class="blur" src="' + esc(shown) + '" alt="" aria-hidden="true" referrerpolicy="no-referrer" onerror="this.style.visibility=\'hidden\'"><img class="main" src="' + esc(shown) + '" alt="' + esc(it.name) + '" referrerpolicy="no-referrer" onerror="this.style.visibility=\'hidden\'">' : '';
+    const thumbs = photos.length > 1 ? '<div class="d-thumbs" role="group" aria-label="Photos">' + photos.map((u, i) => '<button type="button" class="d-thumb" data-action="show-photo" data-id="' + it.id + '" data-i="' + i + '" aria-pressed="' + (i === pi) + '" aria-label="Photo ' + (i + 1) + ' of ' + photos.length + '"><img src="' + esc(u) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></button>').join('') + '</div>' : '';
     let body;
     if (st === 'undecided') {
       body = '<div class="decide"><p>Do you still want it?</p><div class="decide-row">' +
@@ -387,7 +414,8 @@
     }
     return '<article class="detail s-' + st + '">' +
       '<div class="d-head"><div>' + head + '</div><div class="d-nav">' + nav + '</div></div>' +
-      '<div class="d-photo' + tileClass(it) + '">' + doodle(it.category, 120) + img + heartBtn(it) + '</div>' +
+      '<div class="d-photo' + tileClass(it) + (it.image ? ' zoomable" role="button" tabindex="0" data-action="zoom" data-id="' + it.id + '" data-i="' + pi + '" aria-label="View the full photo of ' + esc(it.name) : '') + '">' + doodle(it.category, 120) + img + heartBtn(it) +
+      (it.image ? '<span class="expand" aria-hidden="true">' + ICON.expand + (photos.length > 1 ? (pi + 1) + ' / ' + photos.length : 'Full photo') + '</span>' : '') + '</div>' + thumbs +
       '<div class="d-meta"><div class="store">' + storeFav(it) + '<span>' + esc([shop, CATEGORIES[it.category], PRIORITY[it.priority || 'nice']].filter(Boolean).join(' \u00B7 ')) + '</span></div>' +
       '<span class="pill"><i class="st-dot"></i>' + esc(STATUS[st]) + '</span></div>' +
       '<div class="d-stats"><div><p>' + (st === 'bought' ? 'Paid' : 'Price now') + '</p><b>' + money(st === 'bought' ? (it.paid || it.price) : it.price) + '</b></div>' +
@@ -407,7 +435,7 @@
       '</div>' +
       '<div class="d-foot">' +
       (act && it.mode === 'save' ? '<button data-action="price" data-id="' + it.id + '">Update price</button>' : '') +
-      (safeUrl(it.url) ? '<button data-action="refetch" data-id="' + it.id + '">Refresh photo</button>' : '') +
+      (safeUrl(it.url) ? '<button data-action="refetch" data-id="' + it.id + '">Refresh photos</button>' : '') +
       (act && st !== 'undecided' ? '<button data-action="letgo" data-id="' + it.id + '">I don\u2019t want it anymore</button>' : '') +
       '<button class="del" data-action="delete" data-id="' + it.id + '">Delete</button></div></article>';
   }
@@ -476,7 +504,9 @@
     for (let day = 1; day <= daysIn; day++) {
       const k = Y + '-' + pad(M) + '-' + pad(day);
       const onSale = S.sales.filter(s => s.start <= k && s.end >= k);
-      cells += '<span class="day' + (k === t ? ' today' : onSale.length ? ' sale' : '') + '"' + (onSale.length ? ' title="' + esc(onSale.map(s => s.name).join(', ')) + '"' : '') + '>' + day + '</span>';
+      cells += onSale.length
+        ? '<button type="button" class="day sale' + (k === t ? ' today' : '') + '" data-action="cal-day" data-ids="' + onSale.map(s => s.id).join(',') + '" title="' + esc(onSale.map(s => s.name).join(', ')) + '" aria-label="' + day + ' ' + MONTHS_LONG[M - 1] + ': ' + esc(onSale.map(s => s.name).join(', ')) + '">' + day + '</button>'
+        : '<span class="day' + (k === t ? ' today' : '') + '">' + day + '</span>';
     }
     return '<div class="page-head"><div><h1>Sale calendar</h1><p class="sub">The big sales in India this year. Dates are estimates, so tap a sale to fix it when a store announces the real dates.</p></div>' +
       '<button class="btn btn-line" data-action="add-sale">' + ICON.plus + 'Add a sale</button></div>' +
@@ -486,7 +516,7 @@
       '<aside class="panel"><div class="cal-head"><h2>' + MONTHS_LONG[M - 1] + ' ' + Y + '</h2><div class="d-nav"><button class="icon-btn sm" data-action="cal" data-d="-1" aria-label="Previous month">' + ICON.left + '</button><button class="icon-btn sm" data-action="cal" data-d="1" aria-label="Next month">' + ICON.right + '</button></div></div>' +
       '<div class="cal">' + cells + '</div>' +
       '<div class="legend"><span><i style="background:var(--active)"></i>Today</span><span><i style="background:var(--soft);border:1px solid var(--line)"></i>Sale days</span></div>' +
-      '<p class="tip">Tip: pick a sale for a find in Edit and it shows up here with its photo, so you know what to check when the sale starts.</p></aside></div>';
+      '<p class="tip">Click a sale day to jump to that sale. Pick a sale for a find in Edit and it shows up here with its photo, so you know what to check when the sale starts.</p></aside></div>';
   }
 
   // ---------- Bought ----------
@@ -513,7 +543,7 @@
   }
 
   // ---------- Settings ----------
-  const SHORTCUTS = [['N', 'Add a find'], ['/', 'Search your finds'], ['J K', 'Next or previous find'], ['Esc', 'Close the find or a window'], ['V', 'List or grid'], ['1 \u2013 5', 'Everything, Waiting, Saving, Deciding, Ready'],
+  const SHORTCUTS = [['N', 'Add a find'], ['/', 'Search your finds'], ['J K', 'Next or previous find'], ['Esc', 'Close the find or a window'], ['+ \u2212 0', 'Zoom a full photo in, out, or back to fit'], ['V', 'List or grid'], ['1 \u2013 5', 'Everything, Waiting, Saving, Deciding, Ready'],
     ['F', 'My finds'], ['C', 'Sale calendar'], ['G', 'Gallery'], ['B', 'Bought'], ['S', 'Settings'], ['T', 'Top bar or side bar'], ['D', 'Light or dark'], ['?', 'Show these shortcuts']];
   const keysHtml = () => '<ul class="keys">' + SHORTCUTS.map(([k, l]) => '<li><span>' + l + '</span><span>' + k.split(' ').map(x => x === '\u2013' ? x : kbd(x)).join(' ') + '</span></li>').join('') + '</ul>';
   function viewSettings() {
@@ -529,12 +559,38 @@
       '<section class="panel">' +
       '<div class="setting"><div><p><b>Look</b></p><p class="s">Light, dark, or the same as your device.</p></div><div class="seg" role="group" aria-label="Theme">' + seg('theme', 'theme', 'light', 'Light', pref === 'light') + seg('theme', 'theme', 'dark', 'Dark', pref === 'dark') + seg('theme', 'theme', 'system', 'Auto', pref === 'system') + '</div></div>' +
       '<div class="setting"><div><p><b>Show finds as</b></p><p class="s">A list with the find open beside it, or a grid of photos.</p></div><div class="seg" role="group" aria-label="Show finds as">' + seg('set-view', 'v', 'list', 'List', !isGrid()) + seg('set-view', 'v', 'grid', 'Grid', isGrid()) + '</div></div>' +
-      '<div class="setting"><div><p><b>Sleep on it</b></p><p class="s">New finds wait before they can be ready to buy.</p></div><input type="checkbox" class="switch" id="set-cool" ' + (st.coolOff ? 'checked' : '') + ' aria-label="Sleep on it"></div>' +
-      '<div class="setting"><div><p><b>Days to wait</b></p><p class="s">How long new finds rest.</p></div><input class="days" type="number" id="set-days" min="1" max="60" value="' + st.coolDays + '" aria-label="Days to wait"' + (st.coolOff ? '' : ' disabled') + '></div></section>' +
+      '<div class="setting"><div><p><b>Sleep on it</b></p><p class="s">How long new finds rest before they can be ready to buy. Choose Never to skip it.</p></div><div class="select-sm">' + sleepSelect() + '</div></div></section>' +
       '<section class="panel"><h2>Backup</h2><p class="s">Your list lives in this browser only. Download a backup now and then, and load it on another device to move your list.</p>' +
       '<div class="btn-row"><button class="btn btn-line" data-action="export">Download backup</button><label class="btn btn-line" style="cursor:pointer">Load a backup<input type="file" id="import" accept="application/json,.json" class="sr-only"></label>' +
       '<button class="btn btn-danger" data-action="reset">Clear everything</button></div></section></div>' +
-      '<section class="panel"><h2>Keyboard shortcuts</h2>' + keysHtml() + '</section></div>';
+      '<div class="settings-col">' + salesPanel() + catsPanel() +
+      '<section class="panel"><h2>Keyboard shortcuts</h2>' + keysHtml() + '</section></div></div>';
+  }
+  function sleepSelect() {
+    const st = S.settings;
+    const cur = st.coolOff ? st.coolDays : 0;
+    const opts = [0, 1, 3, 7, 14, 30, 60, 90];
+    if (!opts.includes(cur)) opts.push(cur);
+    opts.sort((a, b) => a - b);
+    return '<select id="set-sleep" aria-label="Sleep on it">' + opts.map(n => '<option value="' + n + '"' + (n === cur ? ' selected' : '') + '>' + (n === 0 ? 'Never' : n + (n === 1 ? ' day' : ' days')) + '</option>').join('') + '</select>';
+  }
+  function salesPanel() {
+    const t = todayStr();
+    const list = S.sales.slice().sort((a, b) => (a.end < t) - (b.end < t) || a.start.localeCompare(b.start));
+    return '<section class="panel"><div class="panel-head"><div><h2>Sales to watch</h2><p class="s">The choices in \u201CWatch during a sale\u201D. Click a sale to change its dates.</p></div>' +
+      '<button class="btn btn-line btn-sm" data-action="add-sale">' + ICON.plus + 'Add</button></div>' +
+      (list.length ? '<ul class="opt-list">' + list.map(s => {
+        const n = activeItems().filter(i => i.saleId === s.id).length;
+        return '<li class="' + (s.end < t ? 'past' : '') + '"><button class="opt-main" data-action="edit-sale" data-id="' + s.id + '"><b>' + esc(s.name) + '</b><span>' + fmtDate(s.start) + (s.end !== s.start ? ' \u2013 ' + fmtDate(s.end) : '') + (s.end < t ? ' \u00B7 ended' : '') + (n ? ' \u00B7 watching ' + n : '') + '</span></button>' +
+          '<button class="icon-btn sm" data-action="delete-sale" data-id="' + s.id + '" aria-label="Remove ' + esc(s.name) + '">' + ICON.close + '</button></li>';
+      }).join('') + '</ul>' : '<p class="s" style="margin-top:12px">No sales yet. Add the ones you care about.</p>') + '</section>';
+  }
+  function catsPanel() {
+    const used = id => S.items.filter(i => i.category === id).length;
+    return '<section class="panel"><h2>Categories</h2><p class="s">The choices in \u201CCategory\u201D. Finds in a category you remove move to Other.</p>' +
+      '<div class="cat-chips">' + S.categories.map(c => '<span class="cat-chip">' + esc(c.name) + (used(c.id) ? '<i>' + used(c.id) + '</i>' : '') +
+        (c.id === 'other' ? '' : '<button data-action="del-cat" data-cat="' + esc(c.id) + '" aria-label="Remove ' + esc(c.name) + '">' + ICON.close + '</button>') + '</span>').join('') + '</div>' +
+      '<form class="cat-add" data-form="cat" novalidate><input type="text" name="name" maxlength="30" placeholder="New category, e.g. Sarees" aria-label="New category" autocomplete="off"><button class="btn btn-line" type="submit">' + ICON.plus + 'Add</button></form></section>';
   }
 
   // ---------- Gallery view ----------
@@ -542,7 +598,7 @@
   function viewGallery() {
     if (!activeItems().length) return '<div class="empty"><h3>Your gallery is empty</h3><p>Add a few finds first, then wander through them here.</p><div class="btn-row">' + addBtn() + '</div></div>';
     const n = galleryItems().length;
-    return '<div class="gallery-wrap"><div class="g-stage" id="g-stage" role="region" aria-label="Gallery of your finds. Drag, scroll or use the arrow keys to move around."></div>' +
+    return '<div class="gallery-wrap"><div class="g-stage" id="g-stage" role="region" aria-label="Gallery of your finds. Drag, scroll or use the arrow keys to move around."></div><div class="g-fade" aria-hidden="true"></div>' +
       '<div class="g-bar"><p class="t">All your finds <span>' + n + '</span></p><div class="filters" role="group" aria-label="Show">' + filterChips('gtab') + '</div></div>' +
       (n ? '' : '<div class="empty" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)"><h3>Nothing in this group</h3><button class="btn btn-line" data-action="gtab" data-tab="all">Show everything</button></div>') +
       '<p class="g-hint">Drag, scroll or use the arrow keys \u00B7 click a find to open it \u00B7 Esc to go back</p></div>';
@@ -553,14 +609,22 @@
   function render() {
     Gallery.unmount();
     if (!VIEWS[U.view]) U.view = 'finds';
+    const gm = U.view === 'gallery' ? ' gallery-mode' : '';
     const body = '<main class="main view-' + U.view + '" id="main">' + VIEWS[U.view]() + '</main>';
     const app = document.getElementById('app');
     app.innerHTML = S.settings.nav === 'side'
-      ? '<div class="shell">' + sidebar() + '<div class="wrap">' + body + '</div></div>'
-      : '<div class="wrap">' + header() + body + '</div>';
+      ? '<div class="shell">' + sidebar() + '<div class="wrap' + gm + '">' + body + '</div></div>'
+      : '<div class="wrap' + gm + '">' + header() + body + '</div>';
     Theme.apply();
-    if (U.view === 'gallery') { const st = document.getElementById('g-stage'); if (st && galleryItems().length) Gallery.mount(st); }
+    if (U.view === 'settings') enhanceSelects(app);
+    if (U.view === 'gallery') { fitGallery(); const st = document.getElementById('g-stage'); if (st && galleryItems().length) Gallery.mount(st); }
   }
+  // The gallery fills the window from just under the top bar to the bottom edge.
+  function fitGallery() {
+    const g = document.querySelector('.gallery-wrap');
+    if (g) g.style.height = Math.max(420, window.innerHeight - g.getBoundingClientRect().top - window.scrollY) + 'px';
+  }
+  window.addEventListener('resize', () => { if (U.view === 'gallery') fitGallery(); });
   const refreshViews = () => { const y = window.scrollY; const q = document.activeElement && document.activeElement.id === 'q'; render(); window.scrollTo(0, y); if (q) { const el = document.getElementById('q'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } } };
 
   // ---------- Theme ----------
@@ -734,6 +798,7 @@
       '<p class="fetch-status" id="fetch-status" aria-live="polite">' + (it ? '' : 'Paste a link and I\u2019ll fill in the photo, name and price.') + '</p></div>' +
       '<div class="found" id="link-preview" hidden></div>' +
       '<input type="hidden" name="image" id="f-image" value="' + esc(e.image) + '">' +
+      '<input type="hidden" name="images" id="f-images" value="' + esc(JSON.stringify(photosOf(e))) + '">' +
       '<div class="fields-2 fields-name"><div class="field"><label for="f-name">Name</label><input id="f-name" name="name" type="text" required maxlength="90" placeholder="Emerald jhumka earrings" value="' + esc(e.name) + '"></div>' +
       '<div class="field"><label for="f-price">Price now</label>' + rupee('f-price', 'price', e.price, ' required') + '</div></div>' +
       '<div class="fields-2"><div class="field"><label for="f-target">Your price <span class="hint">(optional)</span></label>' + rupee('f-target', 'target', e.target) + '</div>' +
@@ -749,22 +814,33 @@
       '<div class="field"><label for="f-img">Photo link</label><input id="f-img" type="text" inputmode="url" placeholder="Right-click the product photo \u2192 Copy image address" value="' + esc(e.image) + '"></div>' +
       '</div></details>' +
       '<div class="m-actions">' + hint + '<button type="button" class="btn btn-ghost" data-action="close">Cancel</button><button class="btn btn-accent btn-lg" type="submit">' + (it ? 'Save changes' : 'Add to my list') + '</button></div></form>', true);
-    if (e.image) setPreviewImage(e.image);
+    if (e.image) setPreviewImage(e.image, photosOf(e), true);
     wireLinkField(!it);
   }
 
-  function setPreviewImage(src) {
+  // The found row: main photo, and every other photo from the link to pick the main one from.
+  function setPreviewImage(src, list, editing) {
     const box = document.getElementById('link-preview');
     const hidden = document.getElementById('f-image');
+    const all = document.getElementById('f-images');
     const manual = document.getElementById('f-img');
     const url = document.getElementById('f-url');
     if (!box || !hidden) return;
+    let photos = list || (all ? (() => { try { return JSON.parse(all.value || '[]'); } catch (e) { return []; } })() : []);
+    if (src && !photos.includes(src)) photos = [src].concat(photos);
+    photos = photos.slice(0, 15);
     hidden.value = src || '';
+    if (all) all.value = JSON.stringify(src ? photos : []);
     if (manual && document.activeElement !== manual) manual.value = src || '';
     if (src) {
       const shop = storeFromUrl(url ? url.value : '') || 'the store';
       box.hidden = false;
-      box.innerHTML = '<img src="' + esc(src) + '" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.hidden=true"><div><p class="t">Found on ' + esc(shop) + '</p><p class="s">Photo, name and price filled in for you. Check they look right.</p></div>';
+      const n = photos.length;
+      box.innerHTML = '<img class="found-main" src="' + esc(src) + '" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.hidden=true">' +
+        '<div class="found-text"><p class="t">' + (editing ? 'Photos' : 'Found on ' + esc(shop)) + '</p><p class="s">' +
+        (n > 1 ? n + ' photos' + (editing ? '' : ' from the link') + '. Click one to make it the main photo.' : (editing ? 'Paste a new link or a photo link to change it.' : 'Photo, name and price filled in for you. Check they look right.')) + '</p>' +
+        (n > 1 ? '<div class="found-strip" role="group" aria-label="Choose the main photo">' + photos.map((u, i) => '<button type="button" class="found-thumb" data-action="pick-photo" data-src="' + esc(u) + '" aria-pressed="' + (u === src) + '" aria-label="Use photo ' + (i + 1) + ' as the main photo"><img src="' + esc(u) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></button>').join('') + '</div>' : '') +
+        '</div>';
     } else { box.hidden = true; box.innerHTML = ''; }
   }
   function wireLinkField(isNew) {
@@ -794,10 +870,12 @@
         }
         if (p.title && !name.value.trim()) name.value = p.title;
         if (p.price && !price.value) price.value = p.price;
-        if (p.image) setPreviewImage(p.image);
-        const got = [p.image && 'photo', p.title && 'name', p.price && 'price'].filter(Boolean);
-        const missing = ['photo', 'name', 'price'].filter(x => !got.includes(x));
-        status.textContent = 'Found the ' + got.join(', ') + '.' + (missing.length ? ' Add the ' + missing.join(' and ') + ' yourself.' : ' Check it looks right.');
+        if (p.image) setPreviewImage(p.image, photosOf(p));
+        const nPhotos = photosOf(p).length;
+        const got = [p.image && (nPhotos > 1 ? nPhotos + ' photos' : 'the photo'), p.title && 'the name', p.price && 'the price'].filter(Boolean);
+        const joinAnd = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l[0];
+        const missing = [!p.image && 'photo', !p.title && 'name', !p.price && 'price'].filter(Boolean);
+        status.textContent = 'Found ' + joinAnd(got) + '.' + (missing.length ? ' Add the ' + missing.join(' and ') + ' yourself.' : ' Check they look right.');
         status.className = 'fetch-status ok';
       });
     };
@@ -852,6 +930,137 @@
       '<button type="button" class="btn btn-ghost" data-action="close">Cancel</button><button class="btn btn-accent btn-lg" type="submit">' + (s ? 'Save' : 'Add sale') + '</button></div></form>');
   }
 
+
+  // ---------- In-app confirm ----------
+  const confirmEl = document.getElementById('confirm');
+  function ask(o) {
+    return new Promise(resolve => {
+      const pic = o.item && o.item.image ? '<span class="c-pic"><img src="' + esc(o.item.image) + '" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></span>' : '';
+      confirmEl.innerHTML = '<div class="c-body">' + (pic || '<span class="c-ico' + (o.danger ? ' danger' : '') + '">' + (o.danger ? ICON.trash : ICON.alert) + '</span>') +
+        '<h2 id="confirm-title">' + esc(o.title) + '</h2><p>' + esc(o.text) + '</p></div>' +
+        '<div class="c-actions"><button type="button" class="btn btn-line" data-c="no">' + esc(o.cancel || 'Cancel') + '</button>' +
+        '<button type="button" class="btn ' + (o.danger ? 'btn-danger-fill' : 'btn-accent') + '" data-c="yes">' + esc(o.ok) + '</button></div>';
+      let done = false;
+      const finish = v => { if (done) return; done = true; confirmEl.removeEventListener('click', onClick); confirmEl.removeEventListener('close', onClose); if (confirmEl.open) confirmEl.close(); resolve(v); };
+      const onClick = e => { const b = e.target.closest('[data-c]'); if (b) finish(b.dataset.c === 'yes'); else if (e.target === confirmEl) finish(false); };
+      const onClose = () => finish(false);
+      confirmEl.addEventListener('click', onClick);
+      confirmEl.addEventListener('close', onClose);
+      closeMenu(false);
+      confirmEl.showModal();
+      confirmEl.querySelector(o.danger ? '[data-c="no"]' : '[data-c="yes"]').focus();
+    });
+  }
+
+  // ---------- Full photo viewer with zoom ----------
+  const Viewer = (function () {
+    const el = document.getElementById('viewer');
+    let z = 1, px = 0, py = 0, img = null, stage = null, drag = null;
+    const MIN = 1, MAX = 6;
+    function apply(smooth) {
+      if (!img) return;
+      if (z <= MIN) { z = MIN; px = 0; py = 0; }
+      const r = stage.getBoundingClientRect();
+      const lx = Math.max(0, (img.offsetWidth * z - r.width) / 2 + 40), ly = Math.max(0, (img.offsetHeight * z - r.height) / 2 + 40);
+      px = Math.max(-lx, Math.min(lx, px)); py = Math.max(-ly, Math.min(ly, py));
+      img.style.transition = smooth && !reduceMotion() ? 'transform 180ms ease' : 'none';
+      img.style.transform = 'translate(' + px + 'px,' + py + 'px) scale(' + z + ')';
+      el.querySelector('.v-z').textContent = Math.round(z * 100) + '%';
+      el.querySelector('[data-v="out"]').disabled = z <= MIN;
+      el.querySelector('[data-v="in"]').disabled = z >= MAX;
+      stage.classList.toggle('zoomed', z > MIN);
+    }
+    // Zoom so the point under (cx, cy) stays in place.
+    function zoomTo(nz, cx, cy, smooth) {
+      nz = Math.max(MIN, Math.min(MAX, nz));
+      const r = stage.getBoundingClientRect();
+      const ox = (cx == null ? r.left + r.width / 2 : cx) - (r.left + r.width / 2);
+      const oy = (cy == null ? r.top + r.height / 2 : cy) - (r.top + r.height / 2);
+      px = ox - (ox - px) * (nz / z); py = oy - (oy - py) * (nz / z);
+      z = nz; apply(smooth);
+    }
+    let list = [], at = 0;
+    function show(i) {
+      if (!list.length) return;
+      at = (i + list.length) % list.length;
+      img.src = list[at];
+      z = 1; px = 0; py = 0; apply(false);
+      const c = el.querySelector('.v-count');
+      if (c) c.textContent = (at + 1) + ' of ' + list.length;
+      el.querySelectorAll('.v-thumb').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.i) === at)));
+      const t = el.querySelector('.v-thumb[aria-pressed="true"]');
+      if (t) t.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+    function open(it, start) {
+      if (!it || !it.image) return;
+      list = photosOf(it);
+      at = Math.min(start || 0, list.length - 1);
+      const many = list.length > 1;
+      const url = safeUrl(it.url);
+      el.innerHTML = '<div class="v-top"><div class="v-title"><p class="v-name">' + esc(it.name) + '</p><p class="v-sub">' + esc([storeName(it), money(it.price)].filter(Boolean).join(' · ')) + '</p></div>' +
+        '<div class="v-tools"><button type="button" data-v="out" aria-label="Zoom out">' + ICON.minus + '</button><span class="v-z" aria-live="polite">100%</span><button type="button" data-v="in" aria-label="Zoom in">' + ICON.plusL + '</button>' +
+        '<button type="button" class="v-fit" data-v="fit">Fit</button>' + (url ? '<a class="v-fit" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">Open in ' + esc(storeName(it) || 'store') + ' ↗</a>' : '') +
+        '<button type="button" data-v="close" aria-label="Close">' + ICON.close + '</button></div></div>' +
+        '<div class="v-stage"><img class="v-img" src="' + esc(list[at]) + '" alt="' + esc(it.name) + '" referrerpolicy="no-referrer" draggable="false">' +
+        (many ? '<button type="button" class="v-arrow prev" data-v="prev" aria-label="Previous photo">' + ICON.left + '</button><button type="button" class="v-arrow next" data-v="next" aria-label="Next photo">' + ICON.right + '</button>' : '') + '</div>' +
+        (many ? '<div class="v-foot"><span class="v-count">' + (at + 1) + ' of ' + list.length + '</span><div class="v-thumbs">' + list.map((u, i) => '<button type="button" class="v-thumb" data-v="go" data-i="' + i + '" aria-pressed="' + (i === at) + '" aria-label="Photo ' + (i + 1) + '"><img src="' + esc(u) + '" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></button>').join('') + '</div></div>'
+          : '<p class="v-hint">Scroll or pinch to zoom · drag to move · double-click to zoom · Esc to close</p>');
+      stage = el.querySelector('.v-stage'); img = el.querySelector('.v-img');
+      z = 1; px = 0; py = 0;
+      el.showModal();
+      apply(false);
+      el.querySelector('[data-v="in"]').focus();
+    }
+    const pts = new Map();
+    let pinch = null;
+    el.addEventListener('click', e => {
+      const b = e.target.closest('[data-v]');
+      if (!b) return;
+      const v = b.dataset.v;
+      if (v === 'close') el.close();
+      else if (v === 'in') zoomTo(z * 1.5, null, null, true);
+      else if (v === 'out') zoomTo(z / 1.5, null, null, true);
+      else if (v === 'fit') { z = 1; apply(true); }
+      else if (v === 'prev') show(at - 1);
+      else if (v === 'next') show(at + 1);
+      else if (v === 'go') show(Number(b.dataset.i) || 0);
+    });
+    el.addEventListener('wheel', e => { if (!stage || !stage.contains(e.target)) return; e.preventDefault(); zoomTo(z * Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0022)), e.clientX, e.clientY, false); }, { passive: false });
+    el.addEventListener('dblclick', e => { if (!stage || !stage.contains(e.target) || e.target.closest('.v-arrow')) return; if (z > 1.01) { z = 1; apply(true); } else zoomTo(2.5, e.clientX, e.clientY, true); });
+    el.addEventListener('pointerdown', e => {
+      if (!stage || !stage.contains(e.target) || e.target.closest('.v-arrow')) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      stage.setPointerCapture(e.pointerId);
+      if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z }; drag = null; }
+      else { drag = { x: e.clientX, y: e.clientY, moved: 0 }; }
+    });
+    el.addEventListener('pointermove', e => {
+      if (!pts.has(e.pointerId)) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch && pts.size === 2) { const [a, b] = [...pts.values()]; zoomTo(pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d, (a.x + b.x) / 2, (a.y + b.y) / 2, false); return; }
+      if (drag && z > 1) { px += e.clientX - drag.x; py += e.clientY - drag.y; drag.moved += Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y); drag.x = e.clientX; drag.y = e.clientY; apply(false); }
+    });
+    const up = e => {
+      pts.delete(e.pointerId);
+      if (pts.size < 2) pinch = null;
+      // A click on the dark area around a photo that isn't zoomed closes the viewer.
+      if (drag && drag.moved < 4 && z <= 1 && e.type === 'pointerup' && e.target === stage) el.close();
+      drag = null;
+    };
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('keydown', e => {
+      const k = e.key;
+      if (k === '+' || k === '=') { e.preventDefault(); zoomTo(z * 1.5, null, null, true); }
+      else if (k === '-' || k === '_') { e.preventDefault(); zoomTo(z / 1.5, null, null, true); }
+      else if (k === '0') { e.preventDefault(); z = 1; apply(true); }
+      else if (z <= 1 && list.length > 1 && (k === 'ArrowLeft' || k === 'ArrowRight')) { e.preventDefault(); show(at + (k === 'ArrowRight' ? 1 : -1)); }
+      else if (z > 1 && k.startsWith('Arrow')) { e.preventDefault(); const s = 60; if (k === 'ArrowLeft') px += s; if (k === 'ArrowRight') px -= s; if (k === 'ArrowUp') py += s; if (k === 'ArrowDown') py -= s; apply(true); }
+    });
+    window.addEventListener('resize', () => { if (el.open) apply(false); });
+    el.addEventListener('close', () => { el.innerHTML = ''; img = stage = null; const f = document.querySelector('.d-photo.zoomable'); if (f) f.focus({ preventScroll: true }); });
+    return { open, isOpen: () => el.open };
+  })();
 
   function shortcutsModal() { openModal('Keyboard shortcuts', keysHtml()); }
 
@@ -946,7 +1155,7 @@
       if (e.shiftKey && !e.deltaX) tx -= e.deltaY * f; else { tx -= e.deltaX * f; ty -= e.deltaY * f; }
     }
     function onKey(e) {
-      if (!stage || modal.open || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (!stage || modal.open || document.getElementById('confirm').open || document.getElementById('viewer').open || e.metaKey || e.ctrlKey || e.altKey) return;
       const tag = (e.target.tagName || '').toLowerCase();
       if (tag === 'input' || tag === 'textarea') return;
       const k = e.key;
@@ -1018,6 +1227,21 @@
   const find = id => S.items.find(i => i.id === id);
   function go(view) { U.view = view; closeModal(); render(); window.scrollTo(0, 0); }
 
+  // Switch the big photo in a find without redrawing the page.
+  function showPhoto(btn, it, i) {
+    const photos = photosOf(it);
+    if (!photos[i]) return;
+    U.photo[it.id] = i;
+    const d = btn.closest('.detail');
+    if (!d) return;
+    const box = d.querySelector('.d-photo');
+    box.dataset.i = i;
+    box.querySelectorAll('img.blur, img.main').forEach(im => { im.src = photos[i]; });
+    const ex = box.querySelector('.expand');
+    if (ex) ex.innerHTML = ICON.expand + (i + 1) + ' / ' + photos.length;
+    d.querySelectorAll('.d-thumb').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.i) === i)));
+  }
+
   function select(id, focusDetail) {
     U.sel = id; U.noAuto = false;
     updateFinds();
@@ -1085,13 +1309,40 @@
       case 'money': if (it) moneyForm(it); break;
       case 'buy': if (it) buyForm(it); break;
       case 'decide': if (it) decideForm(it, el.dataset.mode); break;
-      case 'refetch': if (it) { el.textContent = 'Looking\u2026'; fetchPreview(it.url).then(p => { if (p && p.image) { it.image = p.image; save(); showDetail(it); toast('Photo updated.'); } else { el.textContent = 'Refresh photo'; toast('The store didn\u2019t share a photo. Add a photo link in Edit.'); } }); } break;
+      case 'refetch': if (it) { el.textContent = 'Looking\u2026'; fetchPreview(it.url).then(p => { if (p && p.image) { it.image = p.image; it.images = photosOf(p); if (U.photo) delete U.photo[it.id]; save(); showDetail(it); toast(it.images.length > 1 ? it.images.length + ' photos found.' : 'Photo updated.'); } else { el.textContent = 'Refresh photos'; toast('The store didn\u2019t share a photo. Add a photo link in Edit.'); } }); } break;
       case 'letgo': if (it) { it.status = 'dropped'; save(); closeModal(); refreshViews(); toast('Let go. It\u2019s in Bought if you change your mind.'); } break;
       case 'restore': if (it) { it.status = 'active'; delete it.paid; delete it.boughtAt; save(); closeModal(); refreshViews(); toast('Back on your list.'); } break;
-      case 'delete': if (it && confirm('Delete \u201C' + it.name + '\u201D for good?')) { S.items = S.items.filter(i => i.id !== id); save(); closeModal(); refreshViews(); toast('Deleted.'); } break;
+      case 'zoom': if (it) Viewer.open(it, Number(el.dataset.i) || 0); break;
+      case 'show-photo': if (it) showPhoto(el, it, Number(el.dataset.i) || 0); break;
+      case 'pick-photo': setPreviewImage(el.dataset.src); break;
+      case 'delete': if (it) ask({ item: it, danger: true, title: 'Delete \u201C' + it.name + '\u201D?', text: it.status === 'active' ? 'It\u2019s gone for good, with its price history. If you just don\u2019t want it anymore, choose \u201CI don\u2019t want it anymore\u201D instead, so you can bring it back later.' : 'It\u2019s gone for good, with its price history.', cancel: 'Keep it', ok: 'Delete' })
+        .then(yes => { if (!yes || !find(id)) return; S.items = S.items.filter(i => i.id !== id); save(); closeModal(); refreshViews(); toast('Deleted.'); }); break;
       case 'add-sale': saleForm(null); break;
+      case 'del-cat': {
+        const cid = el.dataset.cat;
+        const cat = S.categories.find(c => c.id === cid);
+        if (!cat || cid === 'other') break;
+        const n = S.items.filter(i => i.category === cid).length;
+        const doIt = () => { S.categories = S.categories.filter(c => c.id !== cid); S.items.forEach(i => { if (i.category === cid) i.category = 'other'; }); syncCats(); save(); refreshViews(); toast('Removed ' + cat.name + '.'); };
+        if (!n) doIt();
+        else ask({ danger: true, title: 'Remove \u201C' + cat.name + '\u201D?', text: n + (n === 1 ? ' find uses' : ' finds use') + ' this category. ' + (n === 1 ? 'It moves' : 'They move') + ' to Other.', ok: 'Remove' }).then(yes => { if (yes) doIt(); });
+        break;
+      }
+      case 'cal-day': {
+        const ids = (el.dataset.ids || '').split(',');
+        document.querySelectorAll('.day.picked').forEach(d => d.classList.remove('picked'));
+        el.classList.add('picked');
+        const rows = ids.map(sid => document.querySelector('.sale-row[data-id="' + sid + '"]')).filter(Boolean);
+        if (!rows.length) break;
+        rows[0].scrollIntoView({ block: 'center', behavior: reduceMotion() ? 'auto' : 'smooth' });
+        document.querySelectorAll('.sale-row.flash').forEach(r => r.classList.remove('flash'));
+        rows.forEach(r => { void r.offsetWidth; r.classList.add('flash'); });
+        clearTimeout(U.flashT);
+        U.flashT = setTimeout(() => rows.forEach(r => r.classList.remove('flash')), 2600);
+        break;
+      }
       case 'edit-sale': { const s = S.sales.find(x => x.id === id); if (s) saleForm(s); break; }
-      case 'delete-sale': if (confirm('Delete this sale?')) { S.sales = S.sales.filter(s => s.id !== id); S.items.forEach(i => { if (i.saleId === id) i.saleId = ''; }); save(); closeModal(); refreshViews(); } break;
+      case 'delete-sale': ask({ danger: true, title: 'Delete this sale?', text: 'It comes off your calendar, and any finds watching it stop watching it.', ok: 'Delete sale' }).then(yes => { if (yes) { S.sales = S.sales.filter(s => s.id !== id); S.items.forEach(i => { if (i.saleId === id) i.saleId = ''; }); save(); closeModal(); refreshViews(); } }); break;
       case 'export': {
         const blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
         const link = document.createElement('a');
@@ -1102,7 +1353,7 @@
         toast('Backup downloaded.');
         break;
       }
-      case 'reset': if (confirm('Clear your whole list and sales? Download a backup first if you might want it.')) { const keep = S.settings; S = freshState(); S.settings.nav = keep.nav; S.settings.view = keep.view; U.sel = null; save(); closeModal(); render(); toast('Cleared. Fresh start!'); } break;
+      case 'reset': ask({ danger: true, title: 'Clear everything?', text: 'This removes all your finds, bought things and sales from this browser. Download a backup first if you might want them.', ok: 'Clear everything' }).then(yes => { if (!yes) return; const keep = S.settings; S = freshState(); syncCats(); S.settings.nav = keep.nav; S.settings.view = keep.view; U.sel = null; save(); closeModal(); render(); toast('Cleared. Fresh start!'); }); break;
       case 'close': closeModal(); break;
     }
   });
@@ -1127,15 +1378,19 @@
       }
       const manualImg = document.getElementById('f-img');
       const image = (manualImg && safeUrl(manualImg.value)) ? manualImg.value.trim() : (d.image || '');
+      let images = [];
+      try { images = JSON.parse(d.images || '[]'); } catch (err) { images = []; }
+      images = image ? photosOf({ image, images }) : [];
       const data = {
-        name: d.name.trim(), url: link, image, store: (d.store || '').trim(), category: d.category || 'other',
+        name: d.name.trim(), url: link, image, images, store: (d.store || '').trim(), category: d.category || 'other',
         mode: ['sale', 'save', 'undecided'].includes(d.mode) ? d.mode : 'undecided',
         price, target: num(d.target), saved: num(d.saved), priority: d.priority || 'nice', saleId: d.saleId || '', notes: (d.notes || '').trim()
       };
       if (id) {
         const it = find(id);
         if (it.price !== price) it.history = (it.history || []).concat({ date: t, price });
-        if (it.url !== link) { it.photoTried = false; if (!image) data.image = ''; }
+        if (it.url !== link) { it.photoTried = false; if (!image) { data.image = ''; data.images = []; } }
+        if (U.photo) delete U.photo[it.id];
         Object.assign(it, data);
         toast('Saved.');
       } else {
@@ -1166,6 +1421,17 @@
       const it = find(id);
       it.status = 'bought'; it.paid = num(d.paid); it.boughtAt = t;
       toast('Enjoy it! \u2661');
+    } else if (kind === 'cat') {
+      const name = String(d.name || '').trim().slice(0, 30);
+      if (!name) { const inp = f.querySelector('input'); if (inp) inp.focus(); return; }
+      if (S.categories.some(c => c.name.toLowerCase() === name.toLowerCase())) { toast(name + ' is already there.'); return; }
+      let cid = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'cat';
+      while (S.categories.some(c => c.id === cid) || DOODLE[cid] && !DEFAULT_CATS.some(c => c.id === cid)) cid += '-' + uid().slice(0, 3);
+      S.categories.splice(Math.max(0, S.categories.findIndex(c => c.id === 'other')), 0, { id: cid, name });
+      syncCats(); save(); refreshViews();
+      const inp = document.querySelector('.cat-add input'); if (inp) inp.focus();
+      toast('Added ' + name + '.');
+      return;
     } else if (kind === 'sale') {
       if (!d.name.trim() || !d.start) return;
       const end = d.end && d.end >= d.start ? d.end : d.start;
@@ -1182,6 +1448,7 @@
 
   document.addEventListener('change', e => {
     const id = e.target.id;
+    if (id === 'set-sleep') { const n = num(e.target.value); S.settings.coolOff = n > 0; if (n > 0) S.settings.coolDays = n; save(); refreshViews(); toast(n > 0 ? 'New finds rest for ' + n + (n === 1 ? ' day.' : ' days.') : 'Sleep on it is off.'); }
     if (id === 'set-cool') { S.settings.coolOff = e.target.checked; save(); refreshViews(); }
     if (id === 'set-days') { S.settings.coolDays = Math.min(60, Math.max(1, num(e.target.value) || 7)); save(); refreshViews(); }
     if (id === 'import' && e.target.files[0]) {
@@ -1190,10 +1457,13 @@
         try {
           const d = JSON.parse(r.result);
           if (!Array.isArray(d.items)) throw new Error('bad');
-          if (!confirm('Replace your current list with this backup?')) return;
-          S = { items: d.items, sales: Array.isArray(d.sales) ? d.sales : freshState().sales, settings: readSettings(d.settings) };
-          U.sel = null;
-          save(); closeModal(); render(); queuePhotos(); toast('Backup loaded.');
+          ask({ title: 'Replace your list with this backup?', text: 'Your current finds and sales are swapped for the ' + d.items.length + ' finds in the backup.', ok: 'Replace my list' }).then(yes => {
+            if (!yes) return;
+            S = { items: d.items, sales: Array.isArray(d.sales) ? d.sales : freshState().sales, categories: readCats(d.categories), settings: readSettings(d.settings) };
+            syncCats();
+            U.sel = null;
+            save(); closeModal(); render(); queuePhotos(); toast('Backup loaded.');
+          });
         } catch (err) { toast('That file doesn\u2019t look like a Want List backup.'); }
       };
       r.readAsText(e.target.files[0]);
@@ -1203,7 +1473,7 @@
   // Keyboard shortcuts
   document.addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
-    if (modal.open) return;
+    if (modal.open || confirmEl.open || Viewer.isOpen()) return;
     const tag = (e.target.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable) {
       if (e.key === 'Escape' && e.target.id === 'q') { e.target.blur(); }
