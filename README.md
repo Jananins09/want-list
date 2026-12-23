@@ -1,4 +1,4 @@
-# Want List
+# Wish List
 
 A personal wishlist web app. Keep track of things you want to buy, wait for sales, save up, or keep them aside while you decide.
 

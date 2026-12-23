@@ -1,4 +1,4 @@
-/* Want List — Google sign-in and saving your list to your account (Firebase).
+/* Wish List — Google sign-in and saving your list to your account (Firebase).
    Each person's list lives under users/{their id} and only they can read it
    (see the Firestore rules). The app itself is in app.js; this file only
    signs people in and keeps their list in sync between devices. */
@@ -12,9 +12,14 @@ import {
   getDoc, getDocs, writeBatch, onSnapshot
 } from 'https://www.gstatic.com/firebasejs/12.12.0/firebase-firestore.js';
 
+// Wish List's own web addresses. Sign-in runs through these directly; add a new one here if the address changes.
+const OWN_SITES = ['mywantlist.vercel.app', 'mywishlist.vercel.app'];
+
 const firebaseConfig = {
   apiKey: 'AIzaSyAQKfKlZRyA4Rn0aQV4HBQW5jEw9gP-Qjk',
-  authDomain: 'want-list-8758f.firebaseapp.com',
+  // Sign-in runs through this site's own address (see the /__/auth rewrite in vercel.json).
+  // Phones block the sign-in result when it comes back from a different address, which sent people back to the sign-in page.
+  authDomain: OWN_SITES.includes(location.hostname) ? location.host : 'want-list-8758f.firebaseapp.com',
   projectId: 'want-list-8758f',
   storageBucket: 'want-list-8758f.firebasestorage.app',
   messagingSenderId: '97330192552',
@@ -147,7 +152,7 @@ function schedulePush(S) {
     const s = pending;
     pending = null;
     writing = writing.then(() => pushNow(s)).then(() => App.setSyncState(navigator.onLine === false ? 'offline' : 'saved'))
-      .catch(err => { console.warn('Want List: could not save', err); App.setSyncState('error'); });
+      .catch(err => { console.warn('Wish List: could not save', err); App.setSyncState('error'); });
   }, 500);
 }
 
@@ -184,7 +189,7 @@ function listen(uid) {
     synced = next;
     await loadPhotos(uid, items);
     App.applyRemote({ items: items.map(it => fromCloud(JSON.parse(JSON.stringify(it)))) });
-  }, err => console.warn('Want List: live updates paused', err)));
+  }, err => console.warn('Wish List: live updates paused', err)));
   let firstMeta = true;
   unsub.push(onSnapshot(doc(db, 'users', uid), snap => {
     if (firstMeta) { firstMeta = false; return; }
@@ -221,6 +226,9 @@ async function deleteEverything() {
 window.WantListCloud = {
   ready: true,
   async signIn() {
+    // Added to the home screen: a pop-up can't hand the result back, so go to Google and come back instead.
+    const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    if (standalone) return signInWithRedirect(auth, provider);
     try { await signInWithPopup(auth, provider); }
     catch (e) {
       const code = e && e.code;
@@ -250,7 +258,7 @@ onAuthStateChanged(auth, async u => {
     await App.signedIn({ uid: u.uid, name: u.displayName || '', email: u.email || '', photo: u.photoURL || '' }, data);
     listen(u.uid);
   } catch (e) {
-    console.warn('Want List: could not load your list', e);
+    console.warn('Wish List: could not load your list', e);
     App.loadError(e);
   }
 });

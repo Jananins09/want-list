@@ -1,4 +1,4 @@
-/* Want List — Mist lilac theme (light + dark) */
+/* Wish List — Mist lilac theme (light + dark) */
 :root {
   color-scheme: light;
   --bg: #F7F7FA;
@@ -990,3 +990,4 @@ dialog.sheet { width: min(460px, calc(100vw - 32px)); }
 .export-row .set-ico { background: var(--soft); color: var(--soft-ink); }
 .export-row .btn { flex-shrink: 0; }
 @media (max-width: 720px) { .export-row { flex-wrap: wrap; } .export-row .btn { margin-left: 52px; } }
+

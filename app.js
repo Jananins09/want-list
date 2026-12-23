@@ -1,4 +1,4 @@
-/* Want List — keeps track of things you want, waits for sales and helps you decide.
+/* Wish List — keeps track of things you want, waits for sales and helps you decide.
    Your list is stored in this browser (localStorage). Use Settings → Backup to move it. */
 (function () {
   'use strict';
@@ -338,7 +338,7 @@
 
   // ---------- Header and side bar ----------
   const NAV = [['finds', 'My finds', 'finds'], ['wardrobe', 'Wardrobe', 'hanger'], ['keepsakes', 'Keepsakes', 'keep'], ['sales', 'Sale calendar', 'cal'], ['gallery', 'Gallery', 'gallery'], ['bought', 'Bought', 'bag']];
-  const logo = () => '<button class="logo" data-action="view" data-view="finds" aria-label="Want list, go to my finds">want list' + ICON.spark('currentColor', 17) + '</button>';
+  const logo = () => '<button class="logo" data-action="view" data-view="finds" aria-label="Wish list, go to my finds">wish list' + ICON.spark('currentColor', 17) + '</button>';
   const cur = v => ' aria-current="' + (U.view === v ? 'page' : 'false') + '"';
   const addBtn = () => '<button class="btn btn-accent" data-action="add">' + ICON.plus + 'Add a find</button>';
 
@@ -700,8 +700,8 @@
     const phone = isPhone();
     if (!U.setSec || !secs.some(x => x[0] === U.setSec)) U.setSec = phone ? null : secs[0][0];
     const first = ACCOUNT && ACCOUNT.name ? esc(ACCOUNT.name.split(' ')[0]) : '';
-    const head = '<div class="page-head set-head"><div><h1>Settings</h1><p class="sub">' + (first ? 'Hello, ' + first + ' \u2726' : 'Make Want List work the way you like.') + '</p></div></div>';
-    const foot = '<p class="set-foot"><span>Want List</span><a href="privacy.html" target="_blank" rel="noopener">Privacy</a><a href="terms.html" target="_blank" rel="noopener">Terms</a></p>';
+    const head = '<div class="page-head set-head"><div><h1>Settings</h1><p class="sub">' + (first ? 'Hello, ' + first + ' \u2726' : 'Make Wish List work the way you like.') + '</p></div></div>';
+    const foot = '<p class="set-foot"><span>Wish List</span><a href="privacy.html" target="_blank" rel="noopener">Privacy</a><a href="terms.html" target="_blank" rel="noopener">Terms</a></p>';
     const item = ([k, t, sub]) => '<button class="set-item" data-action="set-sec" data-sec="' + k + '" aria-current="' + (!phone && U.setSec === k) + '"><span class="set-ico">' + SET_ICON[k] + '</span><span class="grow"><b>' + t + '</b><small>' + sub + '</small></span>' + SET_ICON.chev + '</button>';
     const tourItem = '<button class="set-item" data-action="start-tour"><span class="set-ico tourico">' + SET_ICON.tour + '</span><span class="grow"><b>Take the tour</b><small>A 1-minute walk-through</small></span>' + SET_ICON.chev + '</button>';
     const me = ACCOUNT ? '<div class="set-me">' + avatarHtml(46) + '<div class="grow"><p class="t">' + esc(ACCOUNT.name || 'You') + '</p><p class="s">' + esc(ACCOUNT.email) + '</p></div></div>' : '';
@@ -731,7 +731,7 @@
     if (k === 'appearance') {
       const pref = Theme.pref();
       const seg = (v, l) => '<button data-action="theme" data-theme="' + v + '" aria-pressed="' + (pref === v) + '">' + SET_ICON[v] + l + '</button>';
-      return setTitle('Appearance', 'How Want List looks and where things sit.') +
+      return setTitle('Appearance', 'How Wish List looks and where things sit.') +
         setGroup('Theme', 'Light, dark, or the same as your device.', '<div class="seg seg-lg" role="group" aria-label="Theme">' + seg('light', 'Light') + seg('dark', 'Dark') + seg('system', 'Auto') + '</div>') +
         (touchOnly() ? '' : setGroup('Menu', 'Where the menu sits. Press ' + kbd('T') + ' to switch any time.', '<div class="choices">' +
           choiceCard('set-nav', 'top', 'Top bar', 'Pages across the top', (st.nav || 'top') === 'top', MINI.top) + choiceCard('set-nav', 'side', 'Side bar', 'Pages down the left', st.nav === 'side', MINI.side) + '</div>')) +
@@ -1814,7 +1814,7 @@
         const blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
         const link = document.createElement('a');
         link.href = URL.createObjectURL(blob);
-        link.download = 'want-list-backup-' + todayStr() + '.json';
+        link.download = 'wish-list-backup-' + todayStr() + '.json';
         document.body.appendChild(link); link.click(); link.remove();
         setTimeout(() => URL.revokeObjectURL(link.href), 1000);
         toast('Full backup downloaded.');
@@ -1955,7 +1955,7 @@
             U.sel = null;
             save(); closeModal(); render(); queuePhotos(); toast('Backup loaded.');
           });
-        } catch (err) { toast('That file doesn\u2019t look like a Want List backup.'); }
+        } catch (err) { toast('That file doesn\u2019t look like a Wish List backup.'); }
       };
       r.readAsText(e.target.files[0]);
     }
@@ -2008,7 +2008,7 @@
     const GROUPS = [['ready', 'Ready to buy'], ['wait', 'Waiting for a sale or price'], ['save', 'Saving up'], ['undecided', 'Still deciding'], ['bought', 'Bought'], ['dropped', 'Let go']];
     const groupOf = it => { const st = stateOf(it); return st === 'resting' ? 'ready' : st; };
     const sorted = () => S.items.slice().sort((a, b) => GROUPS.findIndex(g => g[0] === groupOf(a)) - GROUPS.findIndex(g => g[0] === groupOf(b)) || String(b.addedAt).localeCompare(String(a.addedAt)));
-    const fileBase = () => 'Want List ' + todayStr();
+    const fileBase = () => 'Wish List ' + todayStr();
     function download(name, blob) {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob); a.download = name;
@@ -2071,9 +2071,9 @@
         '@media (max-width:640px){.page{margin:0;border-radius:0;border:0;padding:24px 16px}.sum{grid-template-columns:repeat(2,1fr)}th:nth-child(5),td:nth-child(5),col.c5{display:none}}' +
         '@media print{body{background:#fff}.bar{display:none}.page{margin:0;max-width:none;border:0;border-radius:0;padding:0}@page{margin:14mm}}' +
         '</style></head><body><div class="bar"><span class="g">In the print window, choose <b>Save as PDF</b>.</span><button onclick="window.print()">Save as PDF</button></div>' +
-        '<div class="page"><header><div><div class="logo">want list \u2726</div><p>' + (who ? who + ' \u00B7 ' : '') + longDate(todayStr()) + '</p></div><p>' + S.items.length + (S.items.length === 1 ? ' find' : ' finds') + '</p></header>' +
+        '<div class="page"><header><div><div class="logo">wish list \u2726</div><p>' + (who ? who + ' \u00B7 ' : '') + longDate(todayStr()) + '</p></div><p>' + S.items.length + (S.items.length === 1 ? ' find' : ' finds') + '</p></header>' +
         '<div class="sum"><div><span>On your list</span><b>' + money(total) + '</b></div><div><span>Saved so far</span><b>' + money(saved) + '</b></div><div><span>Ready to buy</span><b>' + ready + '</b></div><div><span>Spent on ' + bought.length + ' bought</span><b>' + money(spent) + '</b></div></div>' +
-        groups + '<footer><span>Made with Want List \u00B7 mywantlist.vercel.app</span><span>' + longDate(todayStr()) + '</span></footer></div>' +
+        groups + '<footer><span>Made with Wish List \u00B7 ' + esc(location.host) + '</span><span>' + longDate(todayStr()) + '</span></footer></div>' +
         '<script>(function(){var imgs=[].slice.call(document.images),left=imgs.length,go=function(){if(!matchMedia("(pointer:coarse)").matches)setTimeout(function(){window.print()},300)};if(!left)return go();var t=setTimeout(go,4000);imgs.forEach(function(i){if(i.complete){if(!--left){clearTimeout(t);go()}}else i.addEventListener("load",d),i.addEventListener("error",d)});function d(){if(!--left){clearTimeout(t);go()}}})();<\/script></body></html>';
       w.document.open(); w.document.write(doc); w.document.close();
     }
@@ -2119,7 +2119,7 @@
       const name = ACCOUNT && ACCOUNT.name ? ', ' + esc(ACCOUNT.name.split(' ')[0]) : '';
       root.className = 'tour tour-welcome';
       root.innerHTML = '<div class="tour-dim blur"></div><div class="tour-hello" role="dialog" aria-modal="true" aria-labelledby="tour-h">' +
-        '<div class="tour-art" aria-hidden="true"><i class="s1">' + ICON.spark('currentColor', 22) + '</i><i class="s2">' + ICON.spark('currentColor', 14) + '</i><i class="s3">' + ICON.spark('currentColor', 18) + '</i><i class="s4">' + ICON.spark('currentColor', 11) + '</i><span>want list' + ICON.spark('currentColor', 26) + '</span></div>' +
+        '<div class="tour-art" aria-hidden="true"><i class="s1">' + ICON.spark('currentColor', 22) + '</i><i class="s2">' + ICON.spark('currentColor', 14) + '</i><i class="s3">' + ICON.spark('currentColor', 18) + '</i><i class="s4">' + ICON.spark('currentColor', 11) + '</i><span>wish list' + ICON.spark('currentColor', 26) + '</span></div>' +
         '<div class="tour-hello-body"><h2 id="tour-h">Welcome' + name + '</h2><p>Here\u2019s a quick look around, so you can save what you love and buy it at the right moment.</p>' +
         '<button class="btn btn-accent tour-go" data-tour="go">Show me around \u00B7 1 min</button><button class="tour-skip" data-tour="skip">Skip, I\u2019ll explore</button></div></div>';
       root.querySelector('[data-tour="go"]').focus();
@@ -2312,15 +2312,21 @@
   document.addEventListener('click', e => {
     if (!e.target.closest('#login-btn')) return;
     if (!window.WantListCloud) { loginMessage('Still connecting to Google. Try again in a moment.'); return; }
+    if (inAppBrowser()) { loginMessage(inAppText); return; }
     loginMessage('');
     setSignInBusy(true);
     window.WantListCloud.signIn().catch(err => { console.warn(err); loginMessage(signInText(err)); }).finally(() => setSignInBusy(false));
   });
+  // Google doesn't allow sign-in inside apps like Instagram or Facebook, so point people to their real browser.
+  const inAppBrowser = () => /Instagram|FBAN|FBAV|FB_IAB|Line\/|Snapchat|LinkedInApp|MicroMessenger|; wv\)/i.test(navigator.userAgent);
+  const inAppText = 'Google sign-in doesn\u2019t work inside this app. Tap \u2022\u2022\u2022 and choose \u201COpen in browser\u201D (Chrome or Safari), then sign in there.';
   function signInText(err) {
     const code = err && err.code || '';
     if (code === 'auth/unauthorized-domain') return 'This web address isn\u2019t allowed to use Google sign-in yet. Add it in Firebase \u2192 Authentication \u2192 Settings \u2192 Authorized domains.';
     if (code === 'auth/network-request-failed') return 'Couldn\u2019t reach Google. Check your internet and try again.';
-    return 'Sign-in didn\u2019t finish. Please try again.';
+    if (code === 'auth/web-storage-unsupported') return 'This browser is blocking what sign-in needs. Turn off private browsing or allow cookies for this site, then try again.';
+    if (code === 'auth/internal-error' && inAppBrowser()) return inAppText;
+    return 'Sign-in didn\u2019t finish. Please try again.' + (code ? ' (' + code.replace('auth/', '') + ')' : '');
   }
 
   function legacyLocal() {
@@ -2399,8 +2405,8 @@
       show('out');
       const code = e && e.code || '';
       loginMessage(code === 'permission-denied'
-        ? 'Signed in, but your list couldn\u2019t be opened: the database rules don\u2019t allow it yet. In Firebase \u2192 Firestore \u2192 Rules, publish the Want List rules.'
-        : 'Couldn\u2019t open your list. Check your internet and refresh the page.');
+        ? 'Signed in, but your list couldn\u2019t be opened: the database rules don\u2019t allow it yet. In Firebase \u2192 Firestore \u2192 Rules, publish the Wish List rules.'
+        : 'Couldn\u2019t open your list. Check your internet and refresh the page.' + (code ? ' (' + code + ')' : ''));
     }
   };
 
