@@ -1,7 +1,7 @@
 {
   "name": "Wish List",
   "short_name": "Wish List",
-  "description": "The art of wanting well. Clarity before checkout.",
+  "description": "The art of wishing well. Clarity before checkout.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

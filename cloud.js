@@ -13,7 +13,7 @@ import {
 } from 'https://www.gstatic.com/firebasejs/12.12.0/firebase-firestore.js';
 
 // Wish List's own web addresses. Sign-in runs through these directly; add a new one here if the address changes.
-const OWN_SITES = ['mywantlist.vercel.app', 'mywishlist.vercel.app'];
+const OWN_SITES = ['thewishlistapp.vercel.app', 'mywantlist.vercel.app'];
 
 const firebaseConfig = {
   apiKey: 'AIzaSyAQKfKlZRyA4Rn0aQV4HBQW5jEw9gP-Qjk',
